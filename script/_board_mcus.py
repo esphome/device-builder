@@ -17,8 +17,11 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from esphome_device_builder.helpers.chips import libretiny_family_mcu  # noqa: E402
-from esphome_device_builder.models.boards import RP2_CANONICAL_PLATFORM  # noqa: E402
+from esphome_device_builder.helpers.chips import (  # noqa: E402
+    libretiny_family_mcu,
+    normalize_chip_variant,
+)
+from esphome_device_builder.models.boards import RP2_CANONICAL_PLATFORM, Platform  # noqa: E402
 
 # ESPHome reads a board with no ``mcu`` as the original chip.
 _RP2_DEFAULT_MCU = "rp2040"
@@ -46,7 +49,40 @@ def board_mcus() -> dict[str, dict[str, str]]:
         # A YAML may still name a board by the id it had before a rename.
         chips.update({old: chips[new] for old, new in _RENAMED_BOARDS.items() if new in chips})
         table[platform] = chips
+    if nrf52 := nrf52_board_variants():
+        table[Platform.NRF52.value] = {
+            board: normalize_chip_variant(v) for board, v in nrf52.items()
+        }
     return {platform: dict(sorted(chips.items())) for platform, chips in table.items()}
+
+
+def nrf52_variants() -> set[str]:
+    """Return the nRF52 chips ESPHome knows (``NRF54L15``); empty before it named them."""
+    from esphome.components.nrf52 import const
+
+    return set(getattr(const, "VARIANT_PORT_PINS", {}))
+
+
+def nrf52_board_variants() -> dict[str, str]:
+    """``{board: variant}`` for the nRF52 boards ESPHome names, by its own board rule."""
+    from esphome.components import nrf52
+    from esphome.components.nrf52 import boards
+    from esphome.components.zephyr.const import KEY_BOARD
+
+    board_variant = getattr(nrf52, "_board_variant", None)
+    if board_variant is None:
+        if nrf52_variants():
+            raise RuntimeError(
+                "esphome names nRF52 chips but has no nrf52._board_variant to map boards"
+            )
+        return {}
+    aliases = getattr(boards, "BOARD_ALIASES", {})
+    names = {*boards.BOARDS_ZEPHYR, *aliases, *aliases.values()}
+    # ``set_core_data`` resolves the chip from the Zephyr board a board builds on.
+    return {
+        board: board_variant(boards.BOARDS_ZEPHYR.get(board, {}).get(KEY_BOARD, board))
+        for board in sorted(names)
+    }
 
 
 def catalog_board_mcu(table: dict[str, dict[str, str]], platform: str, board: str) -> str | None:
