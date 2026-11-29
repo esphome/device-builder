@@ -6,6 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from ...helpers.ansi import redact_concealed
+from ...helpers.api import registered_stream
 from ...helpers.async_ import run_in_executor
 from ...helpers.device_yaml import ESPHOME_CONFIG_TIMEOUT
 
@@ -38,8 +39,11 @@ async def validate_config(
     runs are stripped from each line before it leaves the
     WS handler.
     """
-    # ``rel_path`` resolves symlinks (blocking) - executor.
-    config_path = str(await run_in_executor(controller._db.settings.rel_path, configuration))
+    # ``rel_path`` resolves symlinks (blocking) - executor. Registered across that
+    # await so a ``stop_stream`` landing in it cancels this task before it takes a
+    # validation slot; ``stream_subprocess`` registers again.
+    with registered_stream(client, message_id):
+        config_path = str(await run_in_executor(controller._db.settings.rel_path, configuration))
     cmd = [*controller.state.esphome_cmd, "--dashboard", "config", config_path]
     line_transform: Callable[[str], str] | None = None
     if show_secrets:

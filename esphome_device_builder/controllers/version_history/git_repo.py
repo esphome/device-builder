@@ -111,6 +111,12 @@ _STALE_LOCK_SECONDS = 30.0
 # means "not yet resolved"; an adopted user repo ends up cached ``false``.
 _MANAGED_CONFIG_KEY = "device-builder.managed"
 
+
+def _any_case(text: str) -> str:
+    """Return a gitignore glob matching *text* in any ASCII casing (``ab.`` -> ``[aA][bB].``)."""
+    return "".join(f"[{c.lower()}{c.upper()}]" if c.isalpha() else c for c in text)
+
+
 # Written only when *we* create the repo and no ``.gitignore`` exists; a
 # pre-existing one is left untouched (the local exclude is what actually
 # protects the secrets above). ``secrets.yaml`` is ignored here — not in
@@ -122,9 +128,11 @@ _DEFAULT_GITIGNORE = "".join(
         "# Managed by ESPHome Device Builder — created because this directory\n",
         "# was not already a git repository. Edit freely; it won't be regenerated.\n",
         *(f"{pattern}\n" for pattern in _MANAGED_EXCLUDES),
-        *(f"{name}\n" for name in SECRETS_FILENAMES),
+        # Every casing, as is_secrets_like_name folds it: git matches case-sensitively
+        # unless core.ignoreCase is set, so ``SECRETS.yaml`` would otherwise slip in.
+        *(f"{_any_case(name)}\n" for name in SECRETS_FILENAMES),
         # The other secrets-like names (``secrets.ci.yaml``), as is_secrets_like_name has them.
-        *(f"secrets.*{suffix}\n" for suffix in YAML_SUFFIXES),
+        *(f"{_any_case('secrets.')}*{_any_case(suffix)}\n" for suffix in YAML_SUFFIXES),
     ]
 )
 

@@ -10,6 +10,7 @@ import sys
 import tarfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -18,6 +19,7 @@ from esphome_device_builder.controllers.version_history import VersionHistoryCon
 from esphome_device_builder.helpers.api import CommandError
 from esphome_device_builder.helpers.event_bus import EventBus
 from esphome_device_builder.helpers.storage_path import resolve_storage_path
+from esphome_device_builder.helpers.validated_config_cache import json_cache_path
 from esphome_device_builder.models import ErrorCode, UserPreferences
 from tests._storage_fixtures import write_storage_json
 
@@ -31,6 +33,14 @@ DESK_TAKEN = f"A device named desk.yaml already exists ({DESK}); device file nam
 def _sidecar(configuration: str) -> Path:
     """Write the file-name keyed StorageJSON of *configuration* and return its path. Blocking."""
     path = resolve_storage_path(configuration)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}", encoding="utf-8")
+    return path
+
+
+def _validated_cache(configuration: str) -> Path:
+    """Write the file-name keyed validated-config cache of *configuration*. Blocking."""
+    path = json_cache_path(configuration)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}", encoding="utf-8")
     return path
@@ -305,64 +315,96 @@ async def test_renaming_a_top_level_device_spelled_otherwise_still_works(
     assert not (tmp_path / "kitchen.yaml").exists()
 
 
-async def test_deleting_one_of_two_devices_sharing_a_name_keeps_the_build_state(
-    tmp_path: Path, repo: tuple[Setup, DeviceScanner, Changes]
+def _regens(devices: object, scanner: DeviceScanner, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Route the scanner's changes through the real handler; return the regens it schedules."""
+    scheduled: list[str] = []
+    monkeypatch.setattr(devices, "_schedule_storage_regenerate", scheduled.append)
+    # The mDNS / reachability side of the handler, which a bare controller doesn't start.
+    for name in ("_state_monitor", "_reachability"):
+        monkeypatch.setattr(devices, name, MagicMock(), raising=False)
+    scanner._on_change = devices._on_scan_change  # type: ignore[attr-defined]
+    return scheduled
+
+
+async def _assert_survivor_regenerates(
+    scanner: DeviceScanner, scheduled: list[str], survivor: str
 ) -> None:
+    """*survivor* loads with no build state of its own and is queued to regenerate it."""
+    device = scanner.get_by_configuration(survivor)
+    assert device is not None
+    assert (device.load_error, device.name_shared_with) == ("", ())
+    assert device.loaded_integrations == []
+    assert scheduled == [survivor]
+
+
+async def test_deleting_one_of_two_devices_sharing_a_name_drops_the_build_state(
+    tmp_path: Path, repo: tuple[Setup, DeviceScanner, Changes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whose the shared StorageJSON is can't be told, so the survivor must not inherit it."""
     (_, devices, _), scanner, _ = repo
-    sidecar = await asyncio.to_thread(_sidecar, "lamp.yaml")
     await scanner.scan()
+    sidecar = await asyncio.to_thread(_storage_json, tmp_path, "lamp.yaml", "switch-lamp")
+    cache = await asyncio.to_thread(_validated_cache, "lamp.yaml")
+    scheduled = _regens(devices, scanner, monkeypatch)
 
     await devices.delete_device(configuration=SWITCH_LAMP)
 
     assert not (tmp_path / SWITCH_LAMP).exists()
-    assert sidecar.is_file()
-    survivor = scanner.get_by_configuration(PLUG_LAMP)
-    assert survivor is not None
-    assert survivor.load_error == ""
-
-    # The last device with the name takes its build state with it.
-    await devices.delete_device(configuration=PLUG_LAMP)
-
     assert not sidecar.exists()
+    assert not cache.exists()
+    await _assert_survivor_regenerates(scanner, scheduled, PLUG_LAMP)
 
 
 async def test_archiving_a_device_whose_name_a_nested_one_shares(
-    tmp_path: Path, repo: tuple[Setup, DeviceScanner, Changes]
+    tmp_path: Path, repo: tuple[Setup, DeviceScanner, Changes], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Archive leaves the shared build state, unarchive refuses, delete leaves it too."""
-    (_, devices, _), _, _ = repo
-    write_tree(tmp_path, {"devices/other/kitchen.yaml": "esphome:\n  name: kitchen2\n"})
-    sidecar = await asyncio.to_thread(_sidecar, "kitchen.yaml")
+    """Archive drops the shared build state, unarchive refuses, delete leaves the twin's."""
+    (_, devices, _), scanner, _ = repo
+    twin = "devices/other/kitchen.yaml"
+    write_tree(tmp_path, {twin: "esphome:\n  name: kitchen2\n"})
+    await scanner.scan()
+    sidecar = await asyncio.to_thread(_storage_json, tmp_path, "kitchen.yaml", "kitchen")
+    cache = await asyncio.to_thread(_validated_cache, "kitchen.yaml")
+    scheduled = _regens(devices, scanner, monkeypatch)
 
     await devices.archive_device(configuration="kitchen.yaml")
 
     assert (tmp_path / "archive" / "kitchen.yaml").is_file()
-    assert sidecar.is_file()
+    assert not sidecar.exists()
+    assert not cache.exists()
+    await _assert_survivor_regenerates(scanner, scheduled, twin)
 
     message = await _refused(devices.unarchive_device(configuration="kitchen.yaml"))
     assert message.startswith("A device named kitchen.yaml already exists (devices/other/")
     assert not (tmp_path / "kitchen.yaml").exists()
 
+    # The twin's own regenerated state, from after the archive, is left to it.
+    regenerated = await asyncio.to_thread(_sidecar, "kitchen.yaml")
     await devices.delete_archived(configuration="kitchen.yaml")
 
     assert not (tmp_path / "archive" / "kitchen.yaml").exists()
-    assert sidecar.is_file()
+    assert regenerated.is_file()
 
 
 @pytest.mark.parametrize("shared", [False, True])
-async def test_config_only_rename_leaves_a_shared_storage_json_to_the_twin(
-    tmp_path: Path, repo: tuple[Setup, DeviceScanner, Changes], shared: bool
+async def test_config_only_rename_drops_a_shared_storage_json(
+    tmp_path: Path,
+    repo: tuple[Setup, DeviceScanner, Changes],
+    monkeypatch: pytest.MonkeyPatch,
+    shared: bool,
 ) -> None:
-    """Renaming ``lamp.yaml`` while a nested ``lamp.yaml`` exists keeps their StorageJSON."""
+    """Renaming ``lamp.yaml`` while a nested ``lamp.yaml`` exists hands its state to neither."""
     (_, devices, _), scanner, _ = repo
     write_tree(tmp_path, {"lamp.yaml": "esphome:\n  name: lamp\n"})
     # Only PLUG_LAMP is left to share the name, so the rename resolves the clash.
     (tmp_path / SWITCH_LAMP).unlink()
     if not shared:
         (tmp_path / PLUG_LAMP).unlink()
-    sidecar = await asyncio.to_thread(_storage_json, tmp_path, "lamp.yaml", "lamp")
-    storage_dir = sidecar.parent
     await scanner.scan()
+    sidecar = await asyncio.to_thread(_storage_json, tmp_path, "lamp.yaml", "lamp")
+    cache = await asyncio.to_thread(_validated_cache, "lamp.yaml")
+    storage_dir = sidecar.parent
+    scheduled = _regens(devices, scanner, monkeypatch)
 
     result = await devices.rename_device(
         configuration="lamp.yaml", new_name="porch", config_only=True
@@ -371,18 +413,19 @@ async def test_config_only_rename_leaves_a_shared_storage_json_to_the_twin(
     assert result == {"configuration": "porch.yaml", "job": None}
     assert (tmp_path / "porch.yaml").is_file()
     assert not (tmp_path / "lamp.yaml").exists()
+    assert not sidecar.exists()
     moved = storage_dir / "porch.yaml.json"
     if shared:
-        # The twin still owns it; the renamed device's state regenerates on its own.
-        assert sidecar.is_file()
-        assert json.loads(sidecar.read_text(encoding="utf-8"))["name"] == "lamp"
+        # Neither the renamed device nor the twin inherits it; both regenerate their own.
         assert not moved.exists()
-        twin = scanner.get_by_configuration(PLUG_LAMP)
-        assert twin is not None
-        assert twin.load_error == ""
+        assert not cache.exists()
+        await _assert_survivor_regenerates(
+            scanner, [s for s in scheduled if s != "porch.yaml"], PLUG_LAMP
+        )
+        assert "porch.yaml" in scheduled
     else:
-        assert not sidecar.exists()
         assert json.loads(moved.read_text(encoding="utf-8"))["name"] == "porch"
+        assert cache.is_file()
 
 
 async def test_cloning_a_nested_device_is_refused(

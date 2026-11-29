@@ -40,8 +40,11 @@ async def stream_logs(
     ``no_states`` passes ``--no-states`` through to suppress
     component state-publish lines at the source.
     """
-    # ``rel_path`` resolves symlinks (blocking) - executor.
-    config_path = str(await run_in_executor(controller._db.settings.rel_path, configuration))
+    # ``rel_path`` resolves symlinks (blocking) - executor. Registered across that
+    # await so a ``stop_stream`` landing in it cancels this task, not a no-op that
+    # lets the subprocess start afterwards; ``stream_subprocess`` registers again.
+    with registered_stream(client, message_id):
+        config_path = str(await run_in_executor(controller._db.settings.rel_path, configuration))
     # Always pass --device; without one ``esphome logs`` enters an
     # interactive port-choice prompt that crashes the stdin-less
     # subprocess with EOFError. (#636)

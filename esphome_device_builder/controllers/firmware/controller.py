@@ -495,7 +495,8 @@ class FirmwareController:  # noqa: PLR0904 (grandfathered; new public methods ne
     # single-use token that authorizes one such download.
     @api_command("firmware/download_token")
     async def download_token(self, *, configuration: str, file: str, **kwargs: Any) -> dict:
-        await self._validate_configuration_boundary(configuration)
+        canonical = await self._validate_configuration_boundary(configuration)
+        factories.refuse_shared_build_state(self, canonical)
         # Resolve up front so the caller learns the exact filename the download
         # will save under (so the UI's "saved as …" matches the file), and so a
         # missing artifact fails here rather than on the download navigation.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -307,7 +308,7 @@ async def test_device_commands_resolve_a_nested_configuration(
 
     monkeypatch.setattr(devices, "_stream_subprocess", _capture)
     devices.state.esphome_cmd = ["esphome"]
-    await devices.validate_config(configuration=DESK, client=None, message_id="m")
+    await devices.validate_config(configuration=DESK, client=MagicMock(), message_id="m")
     assert str(tmp_path / DESK) in commands[0]
 
     await devices.delete_device(configuration=DOOR)

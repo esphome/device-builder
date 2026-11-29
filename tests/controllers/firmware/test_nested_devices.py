@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -357,3 +358,33 @@ async def test_a_peer_dashboard_job_is_not_held_to_this_dashboard_s_file_names(
     await controller._enqueue(job)
 
     assert controller.state.jobs == {job.job_id: job}
+
+
+@pytest.mark.parametrize("configuration", [DESK, "./" + DESK, DESK + "/"])
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda c, cfg: c.get_binaries(configuration=cfg), id="get_binaries"),
+        pytest.param(
+            lambda c, cfg: c.download_token(configuration=cfg, file="firmware.bin"),
+            id="download_token",
+        ),
+    ],
+)
+async def test_a_device_sharing_its_file_name_offers_no_firmware(
+    tmp_path: Path,
+    firmware_controller_factory: FirmwareControllerFactory,
+    call: Callable[[object, str], Awaitable[object]],
+    configuration: str,
+) -> None:
+    """Its basename-keyed StorageJSON may be the twin's, so no artifact is listed or minted."""
+    controller = firmware_controller_factory()
+    _shared_desk(controller)
+    _write(tmp_path, DESK)
+
+    with pytest.raises(CommandError) as exc_info:
+        await call(controller, configuration)
+
+    assert exc_info.value.code is ErrorCode.INVALID_ARGS
+    assert "same file name" in str(exc_info.value)
+    assert controller.download_tokens._tokens == {}

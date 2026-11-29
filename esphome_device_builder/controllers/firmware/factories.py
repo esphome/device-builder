@@ -309,10 +309,21 @@ def check_device_loadable(controller: FirmwareController, job: FirmwareJob) -> N
     filesystem ``Desk.yaml`` and ``desk.yaml`` are two names. A job built for a peer
     dashboard builds that dashboard's device, not ours.
     """
+    if not job.remote_peer:
+        refuse_shared_build_state(controller, job.configuration)
+
+
+def refuse_shared_build_state(controller: FirmwareController, configuration: str) -> None:
+    """
+    Raise ``INVALID_ARGS`` when canonical *configuration* shares its file name with a device.
+
+    Its StorageJSON and build output are then any twin's, so nothing built may be offered
+    or downloaded for it either. Case-sensitive, like :func:`check_device_loadable`.
+    """
     devices = controller._db.devices
-    if devices is None or job.remote_peer:
+    if devices is None:
         return
-    name = posixpath.basename(job.configuration)
+    name = posixpath.basename(configuration)
     for device in devices.get_devices():
         # Only the shared name: the missing-secrets load error is a text scan, so esphome decides.
         if device.name_shared_with and posixpath.basename(device.configuration) == name:

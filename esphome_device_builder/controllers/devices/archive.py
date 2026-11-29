@@ -92,14 +92,12 @@ async def archive_single(controller: DevicesController, configuration: str) -> N
         # per-filename keyed, so a future same-name device would
         # otherwise inherit the archived device's stale
         # firmware_bin_path / loaded_integrations / target_platform.
-        # A device file sharing the name owns the file-name keyed state; leave it alone.
-        shared = name_shared_by_another_device(config_dir, configuration)
-        if not shared:
-            wipe_device_build_dir(configuration)
+        # Also when a device file shares the name: whose build that state is can't be
+        # told, so it goes too and the twin regenerates its own rather than inherit ours.
+        wipe_device_build_dir(configuration)
         shutil.move(str(config_path), str(target))
-        if not shared:
-            unlink_storage_sidecar(configuration)
-            unlink_validated_cache(configuration)
+        unlink_storage_sidecar(configuration)
+        unlink_validated_cache(configuration)
 
     # Hold both per-file write locks across the move + history commit so a
     # concurrent editor save to the same config can't interleave with the
@@ -220,13 +218,10 @@ async def delete_single(controller: DevicesController, configuration: str) -> No
         # performs a filesystem stat and would block the event
         # loop otherwise.
         require_file_exists(config_path, configuration)
-        if name_shared_by_another_device(config_dir, configuration):
-            # The file-name keyed build state is the other device's too; keep it.
-            config_path.unlink()
-        else:
-            # Wipe build dir first (inside the helper) so a partial failure
-            # later leaves the user able to retry the delete.
-            remove_device_files(config_path, configuration)
+        # Wipe build dir first (inside the helper) so a partial failure later leaves the
+        # user able to retry the delete. Also when a device file shares the name: whose
+        # build the file-name keyed state is can't be told, so the twin regenerates its own.
+        remove_device_files(config_path, configuration)
         (config_dir / ".trash" / configuration).unlink(missing_ok=True)
         (config_dir / ".archive" / f"{configuration}.json").unlink(missing_ok=True)
 

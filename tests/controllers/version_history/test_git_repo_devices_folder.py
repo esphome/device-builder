@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from esphome_device_builder.controllers.version_history.git_repo import GitRepo
+from esphome_device_builder.helpers.config_layout import is_secrets_like_name
 
 _GIT = shutil.which("git") or "git"
 
@@ -61,10 +62,21 @@ def test_deleted_files_lists_a_deleted_nested_device_but_not_a_package(tmp_path:
 
 @pytest.mark.parametrize(
     "rel",
-    ["secrets.ci.yaml", "secrets.prod.yml", "devices/garage/secrets.ci.yaml", "a/secrets.x.yml"],
+    [
+        "secrets.ci.yaml",
+        "secrets.prod.yml",
+        "devices/garage/secrets.ci.yaml",
+        "a/secrets.x.yml",
+        # Any casing, as is_secrets_like_name folds it.
+        "SECRETS.office.YAML",
+        "Secrets.yaml",
+        "SECRETS.YML",
+        "devices/garage/Secrets.Ci.Yml",
+    ],
 )
 def test_a_fresh_repo_ignores_every_secrets_like_name(tmp_path: Path, rel: str) -> None:
     """The default ``.gitignore`` keeps ``secrets.<x>.yaml`` out of history at any depth."""
+    assert is_secrets_like_name(rel)
     repo = GitRepo(config_dir=tmp_path)
     repo.discover_or_init()
     path = tmp_path / rel
