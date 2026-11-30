@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import stat
 import threading
 from pathlib import Path
@@ -442,7 +443,8 @@ async def test_public_update_routes_require_allowlisted_token(
         assert token_entry["last_four"] == token[-4:]
         assert "token" not in (await controller.list_access_tokens())[0]
         token_store = tmp_path / ".device-builder-firmware-allowlist.json"
-        assert stat.S_IMODE(token_store.stat().st_mode) == 0o600
+        if os.name == "posix":
+            assert stat.S_IMODE(token_store.stat().st_mode) == 0o600
         controller._authenticate_public = False
 
         assert (await client.get("/update?device=garden")).status == 401
