@@ -21,9 +21,9 @@ _LOGGER = logging.getLogger(__name__)
 # esphome's default for ``ESPHOME_BUILD_PATH``, relative to the data dir.
 _DEFAULT_BUILD_PATH = "build"
 
-# Depth of the toolchain freshness signature: a root, its packages, and their
-# subdirs (``idf/frameworks`` moves when another ESP-IDF version lands).
-_SIGNATURE_DEPTH = 2
+# Include nested version directories such as ``idf/frameworks/5.5.1`` so a new
+# framework is detected even when its parent's timestamp has coarse resolution.
+_SIGNATURE_DEPTH = 3
 
 # A path vanishing mid-walk (a build or cleanup running alongside) is not an error.
 _GONE_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR})
