@@ -76,7 +76,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@v10.4.0'
         - 'astral-sh/setup-uv@v8.3.2'
-        - 'awalsh128/cache-apt-pkgs-action@v1.6.3'
+        - 'awalsh128/cache-apt-pkgs-action@v2.0.0'
         - 'codecov/codecov-action@v7.1.1'
         - 'codspeedhq/action@v5.8.0'
     '.github/workflows/verify-lockfile.yml':
@@ -86,11 +86,6 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v8.3.2'
 dependencies:
-    'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9':
-        ref: 'v6.1.0'
-        commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
-        owner_id: 44036562
-        repo_id: 215566462
     'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7':
         ref: 'v5.0.4'
         commit: 'sha1-668228422ae6a00e4ad889ee87cd7109ec5666a7'
@@ -178,14 +173,11 @@ dependencies:
         commit: 'sha1-11f9893b081a58869d3b5fccaea48c9e9e46f990'
         owner_id: 115962839
         repo_id: 846733598
-    'awalsh128/cache-apt-pkgs-action@v1.6.3':
-        ref: 'v1.6.3'
-        commit: 'sha1-553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9'
+    'awalsh128/cache-apt-pkgs-action@v2.0.0':
+        ref: 'v2.0.0'
+        commit: 'sha1-009d70260b0f2e115cfa77447f8bd04c8e797064'
         owner_id: 2087466
         repo_id: 408212054
-        uses:
-            - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
-            - 'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
     'codecov/codecov-action@v7.1.1':
         ref: 'v7.1.1'
         commit: 'sha1-303a32d7a59b442fa8d48b6a1cc6825c09c847a5'
