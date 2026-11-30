@@ -440,15 +440,24 @@ class FirmwareRepositoryController:
             except OSError:
                 _LOGGER.warning("Could not preserve invalid token allowlist at %s", path)
             return {}
-        return {
-            token_id: entry
-            for token_id, entry in entries.items()
-            if isinstance(token_id, str)
-            and isinstance(entry, dict)
-            and all(isinstance(value, str) for value in entry.values())
-            and entry.get("id") == token_id
-            and re.fullmatch(r"[a-f0-9]{64}", entry.get("digest", ""))
-        }
+        tokens: dict[str, dict[str, str]] = {}
+        invalid_count = 0
+        for token_id, entry in entries.items():
+            if (
+                isinstance(token_id, str)
+                and isinstance(entry, dict)
+                and all(isinstance(value, str) for value in entry.values())
+                and entry.get("id") == token_id
+                and re.fullmatch(r"[a-f0-9]{64}", entry.get("digest", ""))
+            ):
+                tokens[token_id] = entry
+            else:
+                invalid_count += 1
+        if invalid_count:
+            _LOGGER.warning(
+                "Ignoring %d malformed firmware token entries in %s", invalid_count, path
+            )
+        return tokens
 
     def _write_access_tokens_sync(self, tokens: dict[str, dict[str, str]]) -> None:
         path = self._db.settings.config_dir / _ALLOWLIST_FILENAME

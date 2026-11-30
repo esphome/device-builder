@@ -553,6 +553,33 @@ def test_corrupt_firmware_allowlist_is_preserved_and_fails_closed(
     assert path.with_name(path.name + ".corrupt").exists()
 
 
+def test_malformed_firmware_token_entries_are_logged_without_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    controller = _controller(tmp_path, monkeypatch)
+    path = tmp_path / ".device-builder-firmware-allowlist.json"
+    valid_id = "valid-id"
+    secret_digest = "a" * 64
+    path.write_text(
+        json.dumps(
+            {
+                "tokens": {
+                    valid_id: {"id": valid_id, "name": "Sensor", "digest": secret_digest},
+                    "malformed-id": {"id": "wrong-id", "digest": "not-a-digest"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    tokens = controller._load_access_tokens_sync()
+
+    assert set(tokens) == {valid_id}
+    assert "Ignoring 1 malformed firmware token entries" in caplog.text
+    assert valid_id not in caplog.text
+    assert secret_digest not in caplog.text
+
+
 @pytest.mark.asyncio
 async def test_repository_json_is_authoritative_version_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
