@@ -878,7 +878,11 @@ def test_save_missing_build_metadata_and_artifacts(
 
 @pytest.mark.parametrize(
     ("error", "code"),
-    [(FileExistsError(), ErrorCode.ALREADY_EXISTS), (ValueError(), ErrorCode.INVALID_ARGS)],
+    [
+        (FileExistsError(), ErrorCode.ALREADY_EXISTS),
+        (OSError("disk"), ErrorCode.INTERNAL_ERROR),
+        (ValueError(), ErrorCode.INVALID_ARGS),
+    ],
 )
 async def test_save_command_maps_failures(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception, code: ErrorCode

@@ -157,7 +157,9 @@ class FirmwareRepositoryController:
                 )
             except FileExistsError as err:
                 raise CommandError(ErrorCode.ALREADY_EXISTS, str(err)) from err
-            except (OSError, TypeError, ValueError) as err:
+            except OSError as err:
+                raise CommandError(ErrorCode.INTERNAL_ERROR, "Could not save firmware") from err
+            except (TypeError, ValueError) as err:
                 raise CommandError(ErrorCode.INVALID_ARGS, str(err)) from err
 
     @api_command("firmware_repository/publish")
