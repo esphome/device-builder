@@ -364,21 +364,32 @@ class FirmwareRepositoryController:
             _validate_key(device, version)
         except ValueError:
             raise web.HTTPBadRequest(text="Invalid device or version") from None
-        if file_type not in {"yaml", "bin", "ota", "factory", "md5"}:
-            raise web.HTTPBadRequest(text="file must be yaml, bin, ota, factory, or md5")
+        if file_type not in {"yaml", "bin", "ota", "factory", "md5", "ota-md5", "factory-md5"}:
+            raise web.HTTPBadRequest(
+                text="file must be yaml, bin, ota, factory, md5, ota-md5, or factory-md5"
+            )
         async with self._lock:
             record = await run_in_executor(self._get_record, device, version)
         if record is None:
             raise web.HTTPNotFound
 
-        filename = f"{device}-{version}.{file_type}"
+        filename = (
+            f"{device}-{version}-{file_type.removesuffix('-md5')}.md5"
+            if file_type.endswith("-md5")
+            else f"{device}-{version}.{file_type}"
+        )
         headers = {
             "Cache-Control": "no-store",
             "Content-Disposition": f'attachment; filename="{filename}"',
         }
-        if file_type == "md5":
+        if file_type in {"md5", "ota-md5", "factory-md5"}:
+            digest = record.get(file_type.replace("-", "_"))
+            if digest is None and file_type == "ota-md5" and record.get("factory_bin") is None:
+                digest = record.get("md5")
+            if digest is None:
+                raise web.HTTPNotFound
             return web.Response(
-                text=record["md5"],
+                text=digest,
                 content_type="text/plain",
                 headers=headers,
             )

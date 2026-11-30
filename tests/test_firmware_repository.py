@@ -148,6 +148,8 @@ def test_save_publish_and_delete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert first["compiled_at"] == "2025-10-09T08:53:20+00:00"
     assert first["esphome_version"] == "2026.11.0b0"
     assert first["config_hash"] == "1234abcd"
+    assert first["summary"] == ""
+    assert first["release_url"] is None
     with pytest.raises(FileExistsError, match="Build date"):
         controller._save_sync("garden.yaml", _resolved_config("garden", "1.1.0"))
 
@@ -614,7 +616,18 @@ async def test_internal_download_route_serves_repository_artifacts_with_auth(
         authorization = "Basic " + base64.b64encode(b"admin:test-pass").decode("ascii")
         response = await client.get(url, headers={"Authorization": authorization})
         assert await response.read() == b"factory firmware"
-        assert record["factory_md5"]
+        for artifact_type in ("ota", "factory"):
+            checksum_url = (
+                "/api/firmware_repository/download?device=garden&version=1.0.0"
+                f"&file={artifact_type}-md5"
+            )
+            assert (await client.get(checksum_url)).status == 401
+            checksum = await client.get(checksum_url, headers={"Authorization": authorization})
+            assert await checksum.text() == record[f"{artifact_type}_md5"]
+            assert checksum.headers["Content-Type"].startswith("text/plain")
+            assert checksum.headers["Content-Disposition"] == (
+                f'attachment; filename="garden-1.0.0-{artifact_type}.md5"'
+            )
     finally:
         await client.close()
 
@@ -1058,5 +1071,10 @@ async def test_legacy_internal_ota_download_uses_default_bin(
     try:
         response = await client.get("/download?device=garden&version=1.0.0&file=ota")
         assert await response.read() == b"first firmware"
+        checksum = await client.get("/download?device=garden&version=1.0.0&file=ota-md5")
+        expected = hashlib.md5(b"first firmware", usedforsecurity=False).hexdigest()
+        assert await checksum.text() == expected
+        factory = await client.get("/download?device=garden&version=1.0.0&file=factory-md5")
+        assert factory.status == 404
     finally:
         await client.close()
