@@ -1004,16 +1004,23 @@ class DeviceBuilder:
         await self.start()
 
     async def _start_firmware_repository_site(self, app: web.Application) -> None:
-        if self.firmware_repository is not None:
+        if (repository := self.firmware_repository) is not None:
             preferences = self.config.prefs.snapshot() if self.config is not None else None
-            await self.firmware_repository.start(
-                access_enabled=(
-                    preferences.firmware_repository_access_enabled if preferences else False
-                ),
-                authenticate_public=(
-                    preferences.firmware_repository_authenticate_public if preferences else True
-                ),
-            )
+            try:
+                await repository.start(
+                    access_enabled=(
+                        preferences.firmware_repository_access_enabled if preferences else False
+                    ),
+                    authenticate_public=(
+                        preferences.firmware_repository_authenticate_public if preferences else True
+                    ),
+                )
+            except Exception:
+                _LOGGER.exception("Firmware repository startup failed")
+                if not repository.index_loaded:
+                    for command in collect_api_commands(repository):
+                        self.command_handlers.pop(command, None)
+                    self.firmware_repository = None
 
     async def _on_cleanup(self, app: web.Application) -> None:
         await self.stop()

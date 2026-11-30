@@ -53,6 +53,11 @@ class FirmwareRepositoryController:
         self._index_loaded = False
         self._runner: web.AppRunner | None = None
 
+    @property
+    def index_loaded(self) -> bool:
+        """Return whether the repository index was loaded successfully."""
+        return self._index_loaded
+
     async def start(
         self, *, access_enabled: bool = False, authenticate_public: bool = True
     ) -> None:
