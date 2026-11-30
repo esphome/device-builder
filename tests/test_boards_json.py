@@ -34,6 +34,7 @@ from esphome_device_builder.definitions import (
     load_board_catalog,
     load_board_index,
     load_featured_components_index,
+    load_platform_capabilities_index,
 )
 from esphome_device_builder.models.boards import (
     RP2_CANONICAL_PLATFORM,
@@ -50,6 +51,7 @@ from esphome_device_builder.models.boards import (
     Platform,
 )
 from esphome_device_builder.models.common import FieldPreset, PinFeature
+from script import sync_boards  # type: ignore[import-not-found]
 from script.sync_boards import (
     _LIBRETINY_FAMILIES,
     _NRF52_PLATFORM,
@@ -136,6 +138,8 @@ def test_split_artefacts_match_manifests() -> None:
         "esp8266",
     }
     esphome_filled = set(_LIBRETINY_FAMILIES) | {_NRF52_PLATFORM}
+    # The catalog predates esphome's nRF52 chip table until a re-sync maps it.
+    nrf52_mcu_unsynced = _NRF52_PLATFORM not in load_platform_capabilities_index().board_mcus
     manifest_ids = {b.id for b in from_yaml.boards}
     disk_by_id = {b.id: b for b in from_disk.boards}
 
@@ -157,6 +161,9 @@ def test_split_artefacts_match_manifests() -> None:
         if platform in esphome_filled or board.id in esp8266_empty:
             expected.pop("pins", None)
             actual.pop("pins", None)
+        if platform == _NRF52_PLATFORM and nrf52_mcu_unsynced:
+            expected["esphome"].pop("mcu", None)
+            actual["esphome"].pop("mcu", None)
         # Images are vendor-controlled URLs; a manifest image edit shouldn't fail
         # this consistency check until the catalog regenerates. Reachability is
         # validated separately by validate_definitions.py --check-images.
@@ -708,6 +715,24 @@ def test_libretiny_mcu_backfill_falls_back_to_the_sole_token() -> None:
     )
     _backfill_mcu([entry])
     assert entry.esphome.mcu == "ln882h"
+
+
+def test_nrf52_mcu_backfill_names_listed_boards_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An nRF52 board takes its chip; one ESPHome doesn't list stays unset."""
+    table = {"nrf52": {"xiao_nrf54lm20a": "nrf54lm20", "xiao_ble": "nrf52840"}}
+    monkeypatch.setattr(sync_boards, "board_mcus", lambda: table)
+    entries = [
+        BoardCatalogEntry(
+            id=board,
+            name=board,
+            description="",
+            manufacturer="",
+            esphome=BoardEsphomeConfig(platform=Platform.NRF52, board=board),
+        )
+        for board in ("xiao_nrf54lm20a", "custom")
+    ]
+    _backfill_mcu(entries)
+    assert [entry.esphome.mcu for entry in entries] == ["nrf54lm20", None]
 
 
 def test_esp32_engineering_sample_matches_esphome_boards_table() -> None:
