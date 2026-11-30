@@ -417,5 +417,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-B4M
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-B4M/index.md
-  upstream_revision: bf399851c611c1d7cd2c2cb6f33e13c324ad5a5a
+  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
   content_hash: fc5a61e84c9d81dd43827450788fb2ede5867367eaad39e0b02d6d995fb7218a
