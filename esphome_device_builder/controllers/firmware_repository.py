@@ -408,9 +408,8 @@ class FirmwareRepositoryController:
             data = {}
             invalid_reason = str(err)
         entries = data.get("tokens") if isinstance(data, dict) else None
-        if not isinstance(entries, dict):
+        if invalid_reason or not isinstance(entries, dict):
             invalid_reason = invalid_reason or "missing tokens mapping"
-        if invalid_reason:
             _LOGGER.warning("Ignoring invalid firmware token allowlist: %s", invalid_reason)
             try:
                 path.replace(path.with_name(path.name + ".corrupt"))
