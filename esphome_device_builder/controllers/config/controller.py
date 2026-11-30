@@ -128,13 +128,13 @@ class ConfigController:
             # Validate the batch and decode the flag without persisting, then
             # reconcile runtime listeners before the write lands.
             candidate = self.prefs.merged(update_fields)
-            if "version_history_enabled" in update_fields and version_history is not None:
-                await version_history.set_auto_commit(enabled=candidate.version_history_enabled)
             if repository_fields.intersection(update_fields) and repository is not None:
                 await repository.configure_public_access(
                     enabled=candidate.firmware_repository_access_enabled,
                     allow_unauthenticated=candidate.firmware_repository_allow_unauthenticated,
                 )
+            if "version_history_enabled" in update_fields and version_history is not None:
+                await version_history.set_auto_commit(enabled=candidate.version_history_enabled)
         return self.prefs.update(update_fields)
 
     @api_command("config/list_firmware_repository_tokens")

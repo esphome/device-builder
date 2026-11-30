@@ -978,15 +978,21 @@ async def test_set_prefs_public_firmware_listener_failure_leaves_preference_unto
     tmp_path: Path,
 ) -> None:
     controller = _make_controller(tmp_path)
+    controller._db.version_history.set_auto_commit = AsyncMock()
     repository = SimpleNamespace(
         configure_public_access=AsyncMock(side_effect=OSError("bind failed"))
     )
     controller._db.firmware_repository = repository
 
     with pytest.raises(OSError, match="bind failed"):
-        await controller.set_prefs(firmware_repository_access_enabled=True)
+        await controller.set_prefs(
+            firmware_repository_access_enabled=True,
+            version_history_enabled=False,
+        )
 
     assert controller.prefs.snapshot().firmware_repository_access_enabled is False
+    assert controller.prefs.snapshot().version_history_enabled is True
+    controller._db.version_history.set_auto_commit.assert_not_awaited()
 
 
 async def test_firmware_repository_token_commands(tmp_path: Path) -> None:
