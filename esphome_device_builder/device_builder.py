@@ -601,6 +601,44 @@ class DeviceBuilder:
         """Unblock work gated on the listening socket being bound (mDNS advertise)."""
         self._serving_event.set()
 
+    async def _create_dashboard_advertiser(self, zeroconf: AsyncEsphomeZeroconf | None) -> None:
+        """Build the dashboard mDNS advertiser; registration waits for serving."""
+        # Advertise this dashboard on mDNS so peer dashboards (and
+        # the future ESPHome Desktop welcome screen) can discover it.
+        # Reuses the state monitor's zeroconf instance so the
+        # responder count stays at one per process.
+        #
+        # Advertised in HA addon mode too: the addon runs with host
+        # networking, so the announce carries the host's LAN IP (the
+        # ``hassio`` Supervisor bridge is filtered out in
+        # ``_local_addresses``) and reaches peers. The advertise is
+        # discovery-only — it tells the Desktop a builder exists; it
+        # does not imply a peer-link receiver is bound (that stays
+        # default-off on the addon, see ``maybe_start`` in ``start``).
+        #
+        # Skipped only when zeroconf failed to bind — device
+        # discovery already fails soft here, the advertise follows
+        # the same rule.
+        if zeroconf is None:
+            _LOGGER.debug("Skipping dashboard mDNS advertise: zeroconf is unavailable")
+            return
+        # ``dashboard_id`` makes the SRV target collision-free
+        # ({short_hostname}-{short_dashboard_id}.local) so two
+        # machines named ``mac`` on the same LAN advertise
+        # distinct targets, and the system's FQDN
+        # (``mac.koston.org``) can't leak through.
+        dashboard_identity = await get_or_create_dashboard_identity(
+            self.settings.config_dir,
+            self.peer_link_identity_store,
+        )
+        self._dashboard_advertiser = DashboardAdvertiser(
+            port=self.settings.port,
+            server_version=server_version,
+            esphome_version=esphome_version,
+            dashboard_id=dashboard_identity.dashboard_id,
+            on_ha_addon=self.settings.on_ha_addon,
+        )
+
     def _load_catalogs(self) -> None:
         """Load the board and component catalogs."""
         boards = BoardCatalog()
