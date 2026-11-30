@@ -393,7 +393,7 @@ jobs:
         # mirror outage can't hang the job; the timeout bounds the
         # cold-cache install path.
         timeout-minutes: 10
-        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        uses: awalsh128/cache-apt-pkgs-action@v2.0.0
         with:
           packages: mosquitto
           version: 1.0
@@ -531,7 +531,7 @@ jobs:
         # a pre-set CCACHE_DIR, so the run step below points it at the
         # dedicated cached dir instead of the default inside the prefix.
         timeout-minutes: 10
-        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        uses: awalsh128/cache-apt-pkgs-action@v2.0.0
         with:
           packages: ccache
           version: 1.0
@@ -594,7 +594,7 @@ jobs:
 
       - name: Install ccache (cached)
         timeout-minutes: 10
-        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        uses: awalsh128/cache-apt-pkgs-action@v2.0.0
         with:
           packages: ccache
           version: 1.0
