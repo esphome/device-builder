@@ -250,8 +250,15 @@ def test_same_esphome_name_in_different_yaml_files_has_separate_repositories(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("new_friendly_name", "expected_friendly_name"),
+    [(None, "Garden Display"), ("Living Room", "Living Room")],
+)
 async def test_rename_configuration_moves_repository_key_and_files(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    new_friendly_name: str | None,
+    expected_friendly_name: str,
 ) -> None:
     controller = await run_in_executor(_controller, tmp_path, monkeypatch)
     await run_in_executor(_write_variants, tmp_path / "build")
@@ -259,18 +266,21 @@ async def test_rename_configuration_moves_repository_key_and_files(
     record = await run_in_executor(
         controller._save_sync,
         "garden.yaml",
-        _resolved_config("garden", "1.0.0"),
+        _resolved_config("garden", "1.0.0", "Garden Display"),
         {"ota": "firmware.ota.bin", "factory": "firmware.factory.bin"},
     )
 
     await controller.rename_configuration(
-        "garden.yaml", "living-room.yaml", new_esphome_name="living_room"
+        "garden.yaml",
+        "living-room.yaml",
+        new_esphome_name="living_room",
+        new_friendly_name=new_friendly_name,
     )
 
     renamed = controller._records[("living-room", "1.0.0")]
     assert renamed["device"] == "living-room"
     assert renamed["esphome_name"] == "living_room"
-    assert renamed["friendly_name"] == "living_room"
+    assert renamed["friendly_name"] == expected_friendly_name
     assert renamed["ota_bin"] == "living-room/1.0.0.ota.bin"
     assert (controller.root / renamed["ota_bin"]).read_bytes() == b"ota firmware"
     assert not (controller.root / record["ota_bin"]).exists()

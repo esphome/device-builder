@@ -688,8 +688,8 @@ def _prepare_repository_rename(
         updated["device"] = new_device
         if new_esphome_name is not None:
             updated["esphome_name"] = new_esphome_name
-        if new_friendly_name is not None or new_esphome_name is not None:
-            updated["friendly_name"] = new_friendly_name or new_esphome_name
+        if new_friendly_name is not None:
+            updated["friendly_name"] = new_friendly_name
         for field in ("yaml", "bin", "ota_bin", "factory_bin"):
             relative_path = record.get(field)
             if isinstance(relative_path, str) and relative_path.startswith(f"{old_device}/"):

@@ -555,6 +555,27 @@ async def test_rename_chain_uses_caller_supplied_content(
     assert "comment: threaded" in written
 
 
+@pytest.mark.parametrize("friendly_name", ["Kitchen", "Living Room"])
+async def test_rename_chain_persists_friendly_name_changes(
+    tmp_path: Path, firmware_controller_factory: FirmwareControllerFactory, friendly_name: str
+) -> None:
+    controller = firmware_controller_factory(with_queue=True)
+    content = "esphome:\n  name: kitchen\n  friendly_name: Kitchen\n"
+    (tmp_path / "kitchen.yaml").write_text(content, encoding="utf-8")
+    new_content = f"esphome:\n  name: livingroom\n  friendly_name: {friendly_name}\n"
+
+    head = await controller.rename_chain(
+        configuration="kitchen.yaml",
+        new_name="livingroom",
+        content=content,
+        new_content=new_content,
+    )
+
+    tail = _tail_of(controller, head[0])
+    restored = FirmwareJob.from_dict(tail.to_dict())
+    assert restored.new_friendly_name == (None if friendly_name == "Kitchen" else friendly_name)
+
+
 @pytest.mark.parametrize("boom", [OSError("read-only fs"), RuntimeError("wat")])
 async def test_finalize_swap_failure_logs_and_never_raises(
     tmp_path: Path,

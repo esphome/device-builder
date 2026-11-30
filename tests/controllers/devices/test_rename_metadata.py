@@ -14,7 +14,9 @@ hook performs before the rescan rebuilds the device.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 from esphome_device_builder.controllers._device_scanner import DeviceScanner
 from esphome_device_builder.controllers.config import (
@@ -274,6 +276,34 @@ async def test_migrate_reloads_a_device_the_mtime_cache_would_skip(
     renamed = scanner.get_by_configuration("livingroom.yaml")
     assert renamed is not None
     assert list(renamed.labels) == ["tag-bedroom"]
+
+
+async def test_completed_rename_uses_job_name_for_repository(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    controller = make_controller(tmp_path)
+    rename_configuration = AsyncMock()
+    controller._db.firmware_repository = SimpleNamespace(rename_configuration=rename_configuration)
+    scheduled: list[Any] = []
+    controller._db.create_background_task = scheduled.append
+    job = FirmwareJob(
+        job_id="abc123",
+        configuration="kitchen.yaml",
+        job_type=JobType.RENAME,
+        status=JobStatus.COMPLETED,
+        new_name="living.room",
+        new_friendly_name="Living Room",
+    )
+
+    firmware_sync.on_job_completed(controller, Event(EventType.JOB_COMPLETED, {"job": job}))
+    await scheduled[0]
+
+    rename_configuration.assert_awaited_once_with(
+        "kitchen.yaml",
+        "living.room.yaml",
+        new_esphome_name="living.room",
+        new_friendly_name="Living Room",
+    )
 
 
 async def test_completed_rename_without_new_name_falls_back_to_scan(

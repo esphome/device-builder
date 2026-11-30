@@ -90,6 +90,10 @@ async def begin_rename(
             port=port,
             depends_on=head.job_id,
         )
+        old_friendly_name = parse_esphome_meta(existing).friendly_name
+        new_friendly_name = parse_esphome_meta(new_content).friendly_name
+        if new_friendly_name != old_friendly_name:
+            tail.new_friendly_name = new_friendly_name
         exclude = frozenset({head.job_id, tail.job_id})
 
         async def _stage() -> None:
