@@ -49,6 +49,7 @@ class FirmwareRepositoryController:
         self._access_tokens: dict[str, dict[str, str]] = {}
         self._allow_unauthenticated = False
         self._lock = asyncio.Lock()
+        self._token_lock = asyncio.Lock()
         self._listener_lock = asyncio.Lock()
         self._index_loaded = False
         self._runner: web.AppRunner | None = None
@@ -209,7 +210,7 @@ class FirmwareRepositoryController:
 
     async def list_access_tokens(self) -> list[dict[str, str]]:
         """List token labels and display hints without exposing credentials."""
-        async with self._lock:
+        async with self._token_lock:
             return [
                 {key: value for key, value in entry.items() if key != "digest"}
                 for entry in sorted(self._access_tokens.values(), key=lambda item: item["id"])
@@ -228,7 +229,7 @@ class FirmwareRepositoryController:
             "last_four": token[-4:],
             "created_at": datetime.now(UTC).isoformat(),
         }
-        async with self._lock:
+        async with self._token_lock:
             updated = {**self._access_tokens, token_id: entry}
             await run_in_executor(self._write_access_tokens_sync, updated)
             self._access_tokens = updated
@@ -238,7 +239,7 @@ class FirmwareRepositoryController:
         """Delete an allowlisted token by its public identifier."""
         if not isinstance(token_id, str) or not token_id:
             raise ValueError("token_id is required")
-        async with self._lock:
+        async with self._token_lock:
             if token_id not in self._access_tokens:
                 raise KeyError(token_id)
             updated = {key: value for key, value in self._access_tokens.items() if key != token_id}
@@ -347,11 +348,9 @@ class FirmwareRepositoryController:
         if not token or len(token) > 512:
             raise web.HTTPUnauthorized(text="A valid token is required")
         digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        async with self._lock:
-            allowed = any(
-                hmac.compare_digest(entry["digest"], digest)
-                for entry in self._access_tokens.values()
-            )
+        allowed = any(
+            hmac.compare_digest(entry["digest"], digest) for entry in self._access_tokens.values()
+        )
         if not allowed:
             raise web.HTTPUnauthorized(text="A valid token is required")
         return token

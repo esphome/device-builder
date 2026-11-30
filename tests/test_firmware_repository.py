@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -919,6 +920,56 @@ async def test_token_input_validation(tmp_path: Path, monkeypatch: pytest.Monkey
         await controller.delete_access_token(token_id="")
     with pytest.raises(KeyError):
         await controller.delete_access_token(token_id="missing")
+
+
+async def test_token_authorization_does_not_wait_for_repository_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    token = (await controller.add_access_token(name="Sensor"))["token"]
+    async with controller._lock:
+        request = SimpleNamespace(query={"token": token})
+        assert await asyncio.wait_for(controller._authorize_public_request(request), 1) == token
+        request = SimpleNamespace(query={"token": "invalid"})
+        with pytest.raises(web.HTTPUnauthorized):
+            await asyncio.wait_for(controller._authorize_public_request(request), 1)
+
+
+async def test_concurrent_token_mutations_are_persisted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    tokens = await asyncio.gather(
+        *(controller.add_access_token(name=f"Device {index}") for index in range(5))
+    )
+    await asyncio.gather(
+        *(controller.delete_access_token(token_id=token["id"]) for token in tokens[:2])
+    )
+    persisted = await run_in_executor(controller._load_access_tokens_sync)
+    assert set(persisted) == {token["id"] for token in tokens[2:]}
+    assert set(persisted) == {entry["id"] for entry in await controller.list_access_tokens()}
+
+
+@pytest.mark.parametrize("delete", [False, True])
+async def test_failed_token_write_keeps_previous_allowlist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, delete: bool
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    entry = await controller.add_access_token(name="Sensor")
+    monkeypatch.setattr(
+        controller, "_write_access_tokens_sync", MagicMock(side_effect=OSError("disk"))
+    )
+
+    with pytest.raises(OSError, match="disk"):
+        if delete:
+            await controller.delete_access_token(token_id=entry["id"])
+        else:
+            await controller.add_access_token(name="Another")
+
+    request = SimpleNamespace(query={"token": entry["token"]})
+    assert await controller._authorize_public_request(request) == entry["token"]
+    assert [item["id"] for item in await controller.list_access_tokens()] == [entry["id"]]
+    assert set(await run_in_executor(controller._load_access_tokens_sync)) == {entry["id"]}
 
 
 async def test_rename_rolls_back_after_index_write_failure(
