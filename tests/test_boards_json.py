@@ -34,6 +34,7 @@ from esphome_device_builder.definitions import (
     load_board_catalog,
     load_board_index,
     load_featured_components_index,
+    load_platform_capabilities_index,
 )
 from esphome_device_builder.models.boards import (
     RP2_CANONICAL_PLATFORM,
@@ -137,6 +138,8 @@ def test_split_artefacts_match_manifests() -> None:
         "esp8266",
     }
     esphome_filled = set(_LIBRETINY_FAMILIES) | {_NRF52_PLATFORM}
+    # The catalog predates esphome's nRF52 chip table until a re-sync maps it.
+    nrf52_mcu_unsynced = _NRF52_PLATFORM not in load_platform_capabilities_index().board_mcus
     manifest_ids = {b.id for b in from_yaml.boards}
     disk_by_id = {b.id: b for b in from_disk.boards}
 
@@ -158,8 +161,7 @@ def test_split_artefacts_match_manifests() -> None:
         if platform in esphome_filled or board.id in esp8266_empty:
             expected.pop("pins", None)
             actual.pop("pins", None)
-        # nRF52's chip table is esphome-derived and new upstream; beta/dev lead the catalog.
-        if platform == _NRF52_PLATFORM:
+        if platform == _NRF52_PLATFORM and nrf52_mcu_unsynced:
             expected["esphome"].pop("mcu", None)
             actual["esphome"].pop("mcu", None)
         # Images are vendor-controlled URLs; a manifest image edit shouldn't fail
