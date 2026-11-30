@@ -1009,6 +1009,85 @@ async def test_firmware_repository_token_commands(tmp_path: Path) -> None:
     repository.delete_access_token.assert_awaited_once_with(token_id="token-id")
 
 
+@pytest.mark.parametrize(
+    ("method", "kwargs"),
+    [
+        ("list_firmware_repository_tokens", {}),
+        ("add_firmware_repository_token", {"name": "Sensor"}),
+        ("delete_firmware_repository_token", {"token_id": "id"}),
+    ],
+)
+async def test_firmware_repository_token_commands_unavailable(
+    tmp_path: Path, method: str, kwargs: dict[str, str]
+) -> None:
+    controller = _make_controller(tmp_path)
+    controller._db.firmware_repository = None
+
+    with pytest.raises(CommandError) as excinfo:
+        await getattr(controller, method)(**kwargs)
+
+    assert excinfo.value.code == ErrorCode.UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    ("method", "repository_method", "kwargs", "error", "code"),
+    [
+        (
+            "add_firmware_repository_token",
+            "add_access_token",
+            {"name": "x"},
+            ValueError(),
+            ErrorCode.INVALID_ARGS,
+        ),
+        (
+            "add_firmware_repository_token",
+            "add_access_token",
+            {"name": "x"},
+            OSError(),
+            ErrorCode.INTERNAL_ERROR,
+        ),
+        (
+            "delete_firmware_repository_token",
+            "delete_access_token",
+            {"token_id": "x"},
+            ValueError(),
+            ErrorCode.INVALID_ARGS,
+        ),
+        (
+            "delete_firmware_repository_token",
+            "delete_access_token",
+            {"token_id": "x"},
+            KeyError(),
+            ErrorCode.NOT_FOUND,
+        ),
+        (
+            "delete_firmware_repository_token",
+            "delete_access_token",
+            {"token_id": "x"},
+            OSError(),
+            ErrorCode.INTERNAL_ERROR,
+        ),
+    ],
+)
+async def test_firmware_repository_token_commands_error_mapping(
+    tmp_path: Path,
+    method: str,
+    repository_method: str,
+    kwargs: dict[str, str],
+    error: Exception,
+    code: ErrorCode,
+) -> None:
+    controller = _make_controller(tmp_path)
+    controller._db.firmware_repository = SimpleNamespace(
+        **{repository_method: AsyncMock(side_effect=error)}
+    )
+
+    with pytest.raises(CommandError) as excinfo:
+        await getattr(controller, method)(**kwargs)
+
+    assert excinfo.value.code == code
+
+
 def test_preferences_decode_migrates_old_firmware_repository_switch() -> None:
     prefs = _decode(b'{"firmware_repository_public_enabled":true}')
 

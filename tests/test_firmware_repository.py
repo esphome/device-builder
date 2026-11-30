@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiohttp import web
@@ -19,8 +19,10 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from esphome_device_builder.controllers import firmware_repository as repository_module
 from esphome_device_builder.controllers.firmware_repository import FirmwareRepositoryController
+from esphome_device_builder.helpers.api import CommandError
 from esphome_device_builder.helpers.async_ import run_in_executor
 from esphome_device_builder.helpers.auth import auth_middleware
+from esphome_device_builder.models import ErrorCode
 
 
 def _controller(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FirmwareRepositoryController:
@@ -654,3 +656,407 @@ async def test_load_index_migrates_legacy_public_metadata(
     assert migrated["friendly_name"] == "Garden Display Name"
     assert current["platform"] == "esp32"
     assert {entry["version"] for entry in repository_index["firmwares"]} == {"1.0.0", "2.0.0"}
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "error"),
+    [
+        ("device", "../bad", ValueError),
+        ("version", "../bad", ValueError),
+        ("status", "invalid", ValueError),
+        ("yaml", "../secret.yaml", ValueError),
+        ("bin", "../secret.bin", ValueError),
+        ("md5", "bad", ValueError),
+        ("ota_bin", "../secret.bin", ValueError),
+        ("ota_md5", "bad", ValueError),
+    ],
+)
+def test_repository_index_rejects_invalid_record(
+    field: str, value: str, error: type[Exception]
+) -> None:
+    record = {
+        "device": "garden",
+        "version": "1.0.0",
+        "status": "published",
+        "yaml": "garden/1.0.0.yaml",
+        "bin": "garden/1.0.0.bin",
+        "md5": "0" * 32,
+        "ota_bin": "garden/1.0.0.ota.bin",
+        "ota_md5": "0" * 32,
+    }
+    record[field] = value
+
+    with pytest.raises(error):
+        repository_module._validate_repository_record(record)
+
+
+def test_repository_index_rejects_non_mapping() -> None:
+    with pytest.raises(TypeError):
+        repository_module._validate_repository_record(None)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, None), (True, None), ("0", None), (10**30, None), (0, "1970-01-01T00:00:00+00:00")],
+)
+def test_format_build_time_invalid_and_valid_values(value: Any, expected: str | None) -> None:
+    assert repository_module._format_build_time(value) == expected
+
+
+def test_read_build_info_handles_missing_and_invalid_files(tmp_path: Path) -> None:
+    assert repository_module._read_build_info(None) == {}
+    assert repository_module._read_build_info(tmp_path) == {}
+    path = tmp_path / "build_info.json"
+    path.write_text("{invalid", encoding="utf-8")
+    assert repository_module._read_build_info(tmp_path) == {}
+    path.write_text("[]", encoding="utf-8")
+    assert repository_module._read_build_info(tmp_path) == {}
+
+
+@pytest.mark.parametrize("method", ["publish_firmware", "delete_firmware"])
+@pytest.mark.parametrize(
+    ("device", "version", "exception", "expected"),
+    [
+        ("../bad", "1", None, ErrorCode.INVALID_ARGS),
+        ("garden", "1", KeyError(), ErrorCode.NOT_FOUND),
+        ("garden", "1", OSError(), ErrorCode.INTERNAL_ERROR),
+    ],
+)
+async def test_repository_mutation_command_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    device: str,
+    version: str,
+    exception: Exception | None,
+    expected: ErrorCode,
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    if exception is not None:
+        sync_method = "_publish_sync" if method == "publish_firmware" else "_delete_sync"
+        monkeypatch.setattr(controller, sync_method, lambda *_: (_ for _ in ()).throw(exception))
+
+    with pytest.raises(CommandError) as excinfo:
+        await getattr(controller, method)(device=device, version=version)
+
+    assert excinfo.value.code == expected
+
+
+async def test_public_routes_reject_invalid_or_missing_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    controller._authenticate_public = True
+    await run_in_executor(_write_yaml, tmp_path, "1.0.0")
+    await run_in_executor(controller._save_sync, "garden.yaml", _resolved_config("garden", "1.0.0"))
+    await run_in_executor(controller._publish_sync, "garden", "1.0.0")
+    app = web.Application()
+    app.router.add_get("/update", controller._http_update_manifest)
+    app.router.add_get("/update/firmware", controller._http_firmware)
+    app.router.add_get("/update/md5", controller._http_md5)
+    app.router.add_get("/internal", controller._http_repository_download)
+    client = TestClient(TestServer(app))
+    await client.start_server()
+    try:
+        for path in (
+            "/update?device=..",
+            "/update?device=garden&type=invalid",
+            "/update/firmware?device=..&type=ota",
+            "/update/md5?device=..&type=ota",
+            "/internal?device=..&version=1&file=bin",
+            "/internal?device=garden&version=1&file=invalid",
+        ):
+            assert (await client.get(path)).status == 400
+        for path in (
+            "/update?device=missing",
+            "/update?device=garden&type=factory",
+            "/update/firmware?device=missing&type=ota",
+            "/update/firmware?device=garden&type=factory",
+            "/update/md5?device=missing&type=ota",
+            "/update/md5?device=garden&type=factory",
+            "/internal?device=missing&version=1&file=bin",
+            "/internal?device=garden&version=1.0.0&file=factory",
+        ):
+            assert (await client.get(path)).status == 404
+        assert await (await client.get("/internal?device=garden&version=1.0.0&file=md5")).text()
+        assert await (await client.get("/update/firmware?device=garden&type=ota")).read() == (
+            b"first firmware"
+        )
+        assert (await client.get("/update/md5?device=garden&type=ota")).status == 200
+        await run_in_executor((controller.root / "garden/1.0.0.bin").unlink)
+        assert (await client.get("/update/firmware?device=garden&type=ota")).status == 404
+        assert (await client.get("/update/md5?device=garden&type=ota")).status == 404
+        assert (await client.get("/internal?device=garden&version=1.0.0&file=bin")).status == 404
+    finally:
+        await client.close()
+
+
+@pytest.mark.parametrize("fail_bind", [False, True])
+async def test_public_listener_bind_and_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail_bind: bool
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    runner = MagicMock(setup=AsyncMock(), cleanup=AsyncMock())
+    site = MagicMock(start=AsyncMock(side_effect=OSError("bind") if fail_bind else None))
+    monkeypatch.setattr(repository_module.web, "AppRunner", lambda *args, **kwargs: runner)
+    monkeypatch.setattr(repository_module.web, "TCPSite", lambda *args, **kwargs: site)
+    monkeypatch.setattr(repository_module, "resolve_bind_host", lambda _: ["127.0.0.1"])
+
+    if fail_bind:
+        with pytest.raises(OSError, match="bind"):
+            await controller.configure_public_access(enabled=True, authenticate_public=False)
+        runner.cleanup.assert_awaited_once()
+        assert controller._runner is None
+    else:
+        await controller.configure_public_access(enabled=True, authenticate_public=False)
+        await controller.configure_public_access(enabled=True, authenticate_public=False)
+        assert controller.index_loaded
+        assert controller._runner is runner
+        site.start.assert_awaited_once()
+        await controller.stop()
+        runner.cleanup.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("config", "error"),
+    [
+        ({}, "Resolved YAML"),
+        ({"esphome": {}}, "YAML must define"),
+        ({"esphome": {"name": "garden", "project": {"version": 2}}}, "project.version"),
+    ],
+)
+def test_save_rejects_invalid_resolved_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, config: dict[str, Any], error: str
+) -> None:
+    controller = _controller(tmp_path, monkeypatch)
+    _write_yaml(tmp_path, "1.0.0")
+    with pytest.raises(TypeError, match=error):
+        controller._save_sync("garden.yaml", config)
+
+
+@pytest.mark.parametrize("missing_storage", [True, False])
+def test_save_rejects_missing_compiled_firmware(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing_storage: bool
+) -> None:
+    controller = _controller(tmp_path, monkeypatch)
+    _write_yaml(tmp_path, "1.0.0")
+    storage = None if missing_storage else SimpleNamespace(firmware_bin_path=tmp_path / "missing")
+    monkeypatch.setattr(repository_module.StorageJSON, "load", lambda _: storage)
+    with pytest.raises(ValueError, match="firmware"):
+        controller._save_sync("garden.yaml", _resolved_config("garden", "1.0.0"))
+
+
+def test_save_missing_build_metadata_and_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = _controller(tmp_path, monkeypatch)
+    _write_yaml(tmp_path, "1.0.0")
+    (tmp_path / "build" / "build_info.json").unlink()
+    record = controller._save_sync("garden.yaml", _resolved_config("garden", "1.0.0"))
+    assert record["esphome_version"] == "2026.11.0b0"
+    assert record["config_hash"] is None
+    assert record["compiled_at"] is None
+    with pytest.raises(ValueError, match="Compiled ota firmware"):
+        controller._save_sync(
+            "garden.yaml", _resolved_config("garden", "2.0.0"), {"ota": "missing.bin"}
+        )
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(FileExistsError(), ErrorCode.ALREADY_EXISTS), (ValueError(), ErrorCode.INVALID_ARGS)],
+)
+async def test_save_command_maps_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception, code: ErrorCode
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    controller._db.firmware = SimpleNamespace(
+        _validate_configuration_boundary=AsyncMock(), get_binaries=AsyncMock(return_value=[])
+    )
+    controller._db.devices = object()
+    monkeypatch.setattr(
+        repository_module,
+        "resolve_config",
+        AsyncMock(return_value=(_resolved_config("garden", "1"), True)),
+    )
+    monkeypatch.setattr(controller, "_save_sync", MagicMock(side_effect=error))
+    with pytest.raises(CommandError) as excinfo:
+        await controller.save_firmware(configuration="garden.yaml")
+    assert excinfo.value.code == code
+
+
+async def test_save_command_rejects_unresolved_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    controller._db.firmware = SimpleNamespace(_validate_configuration_boundary=AsyncMock())
+    controller._db.devices = object()
+    monkeypatch.setattr(repository_module, "resolve_config", AsyncMock(return_value=(None, False)))
+    with pytest.raises(CommandError) as excinfo:
+        await controller.save_firmware(configuration="garden.yaml")
+    assert excinfo.value.code == ErrorCode.UNAVAILABLE
+
+
+async def test_token_input_validation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    for name in ("", " " * 3, "a" * 81):
+        with pytest.raises(ValueError, match="name must contain"):
+            await controller.add_access_token(name=name)
+    with pytest.raises(ValueError, match="token_id is required"):
+        await controller.delete_access_token(token_id="")
+    with pytest.raises(KeyError):
+        await controller.delete_access_token(token_id="missing")
+
+
+async def test_rename_rolls_back_after_index_write_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    await run_in_executor(_write_yaml, tmp_path, "1.0.0")
+    record = await run_in_executor(
+        controller._save_sync, "garden.yaml", _resolved_config("garden", "1.0.0")
+    )
+    monkeypatch.setattr(controller, "_write_index", MagicMock(side_effect=OSError("disk")))
+    with pytest.raises(OSError, match="disk"):
+        await controller.rename_configuration("garden.yaml", "new.yaml")
+    assert controller._records[("garden", "1.0.0")] == record
+    assert (controller.root / record["bin"]).exists()
+    assert not (controller.root / "new/1.0.0.bin").exists()
+
+
+async def test_list_missing_mutations_and_empty_rename(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    assert await controller.list_firmwares() == []
+    for operation in (controller.publish_firmware, controller.delete_firmware):
+        with pytest.raises(CommandError) as excinfo:
+            await operation(device="missing", version="1.0.0")
+        assert excinfo.value.code == ErrorCode.NOT_FOUND
+    await controller.rename_configuration("missing.yaml", "new.yaml")
+    assert await controller.list_firmwares() == []
+
+
+def test_legacy_metadata_recovers_platform_from_yaml(tmp_path: Path) -> None:
+    yaml_path = tmp_path / "garden/1.yaml"
+    yaml_path.parent.mkdir()
+    yaml_path.write_text("esp8266:\n  board: nodemcuv2\n", encoding="utf-8")
+    record = {"device": "garden", "yaml": "garden/1.yaml"}
+    assert repository_module._migrate_legacy_repository_metadata(
+        tmp_path, {("garden", "1"): record}
+    )
+    assert record["platform"] == "esp8266"
+
+
+async def test_rename_rejects_existing_repository_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    await run_in_executor(_write_yaml, tmp_path, "1.0.0")
+    await run_in_executor(controller._save_sync, "garden.yaml", _resolved_config("garden", "1.0.0"))
+    await run_in_executor((tmp_path / "other.yaml").write_text, "esphome:\n  name: other\n")
+    await run_in_executor(controller._save_sync, "other.yaml", _resolved_config("other", "1.0.0"))
+    with pytest.raises(FileExistsError):
+        await controller.rename_configuration("garden.yaml", "other.yaml")
+    assert set(controller._records) == {("garden", "1.0.0"), ("other", "1.0.0")}
+
+
+def test_move_repository_files_collision_and_partial_rollback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = tmp_path / "old/first"
+    second = tmp_path / "old/second"
+    first.parent.mkdir()
+    first.write_text("first", encoding="utf-8")
+    second.write_text("second", encoding="utf-8")
+    first_dest = tmp_path / "new/first"
+    second_dest = tmp_path / "new/second"
+    first_dest.parent.mkdir()
+    first_dest.write_text("occupied", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        repository_module._move_repository_files({first: first_dest})
+    first_dest.unlink()
+    replace = Path.replace
+
+    def fail_second(path: Path, target: Path) -> Path:
+        if path == second:
+            raise OSError("move failed")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail_second)
+    with pytest.raises(OSError, match="move failed"):
+        repository_module._move_repository_files({first: first_dest, second: second_dest})
+    assert first.read_text(encoding="utf-8") == "first"
+    assert not first_dest.exists()
+    assert repository_module._move_repository_files({tmp_path / "missing": second_dest}) == []
+
+
+def test_replace_saved_version_removes_old_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = _controller(tmp_path, monkeypatch)
+    _write_yaml(tmp_path, "1.0.0")
+    _write_variants(tmp_path / "build")
+    first = controller._save_sync(
+        "garden.yaml", _resolved_config("garden", "1.0.0"), {"ota": "firmware.ota.bin"}
+    )
+    assert (controller.root / first["ota_bin"]).exists()
+    controller._save_sync(
+        "garden.yaml", _resolved_config("garden", "1.0.0"), {"factory": "firmware.factory.bin"}
+    )
+    assert not (controller.root / first["ota_bin"]).exists()
+
+
+def test_legacy_manifest_uses_default_bin() -> None:
+    record = {"device": "garden", "version": "1", "bin": "garden/1.bin", "md5": "0" * 32}
+    manifest = repository_module._public_firmware_manifest(record, None)
+    assert manifest["builds"][0]["ota"]["md5"] == "0" * 32
+
+
+def test_identity_without_esphome_mapping_is_not_unresolved() -> None:
+    assert not repository_module._has_unresolved_repository_identity({"esphome": "invalid"})
+
+
+def test_corrupt_token_store_logs_preservation_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    controller = _controller(tmp_path, monkeypatch)
+    path = tmp_path / ".device-builder-firmware-allowlist.json"
+    path.write_text("invalid", encoding="utf-8")
+
+    def fail_replace(_path: Path, _target: Path) -> Path:
+        raise OSError("read-only")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    assert controller._load_access_tokens_sync() == {}
+    assert path.exists()
+    assert "Could not preserve invalid token allowlist" in caplog.text
+
+
+async def test_internal_download_without_repository_is_unavailable() -> None:
+    app = web.Application()
+    app["device_builder"] = SimpleNamespace(firmware_repository=None)
+    app.router.add_get("/download", repository_module.http_repository_download)
+    client = TestClient(TestServer(app))
+    await client.start_server()
+    try:
+        assert (await client.get("/download")).status == 503
+    finally:
+        await client.close()
+
+
+async def test_legacy_internal_ota_download_uses_default_bin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    await run_in_executor(_write_yaml, tmp_path, "1.0.0")
+    await run_in_executor(controller._save_sync, "garden.yaml", _resolved_config("garden", "1.0.0"))
+    app = web.Application()
+    app.router.add_get("/download", controller._http_repository_download)
+    client = TestClient(TestServer(app))
+    await client.start_server()
+    try:
+        response = await client.get("/download?device=garden&version=1.0.0&file=ota")
+        assert await response.read() == b"first firmware"
+    finally:
+        await client.close()
