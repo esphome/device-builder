@@ -85,6 +85,31 @@ def _read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@pytest.mark.parametrize(
+    ("chip_family", "platform", "expected"),
+    [
+        ("ESP32", "esp32", "ESP32"),
+        ("ESP32-C3", "esp32", "ESP32-C3"),
+        ("ESP32-S3", "esp32", "ESP32-S3"),
+        (None, "esp32", "UNKNOWN"),
+        (None, "esp8266", "ESP8266"),
+    ],
+)
+def test_manifest_chip_family(chip_family: str | None, platform: str, expected: str) -> None:
+    record = {
+        "device": "garden",
+        "version": "1.0.0",
+        "platform": platform,
+        "chip_family": chip_family,
+        "ota_bin": "garden/1.0.0.ota.bin",
+        "ota_md5": "0" * 32,
+    }
+
+    manifest = repository_module._public_firmware_manifest(record, None)
+
+    assert manifest["builds"][0]["chipFamily"] == expected
+
+
 def _track_resolution_off_loop(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     loop_thread = threading.get_ident()
     resolve_under_root = repository_module.resolve_under_root
@@ -153,6 +178,32 @@ def test_save_falls_back_to_build_esphome_version(
     _write_yaml(tmp_path, "")
     record = controller._save_sync("garden.yaml", _resolved_config("garden", None))
     assert record["version"] == "2026.11.0b0"
+
+
+@pytest.mark.parametrize(
+    ("target_platform", "expected"),
+    [("ESP32", "ESP32"), ("ESP32C3", "ESP32-C3"), ("ESP32S3", "ESP32-S3"), (None, "UNKNOWN")],
+)
+def test_save_records_compiled_chip_family(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target_platform: str | None, expected: str
+) -> None:
+    controller = _controller(tmp_path, monkeypatch)
+    _write_yaml(tmp_path, "1.0.0")
+    binary = tmp_path / "build" / "firmware.bin"
+    monkeypatch.setattr(
+        repository_module.StorageJSON,
+        "load",
+        lambda _path: SimpleNamespace(
+            firmware_bin_path=binary,
+            build_path=binary.parent,
+            esphome_version="2026.11.0b0",
+            target_platform=target_platform,
+        ),
+    )
+
+    record = controller._save_sync("garden.yaml", _resolved_config("garden", "1.0.0"))
+
+    assert record["chip_family"] == expected
 
 
 @pytest.mark.parametrize(
@@ -356,6 +407,7 @@ async def test_public_manifest_download_and_runtime_md5(
             firmware_bin_path=binary,
             build_path=binary.parent,
             esphome_version="2026.11.0b0",
+            target_platform="ESP32S3",
         ),
     )
     record = await run_in_executor(
@@ -382,7 +434,7 @@ async def test_public_manifest_download_and_runtime_md5(
         assert len(resolved_paths) == 1
         assert manifest["name"] == "Garden Display Name"
         build = manifest["builds"][0]
-        assert build["chipFamily"] == "esp32"
+        assert build["chipFamily"] == "ESP32-S3"
         assert build["ota"]["summary"] == "Garden release 1.0.0"
         assert build["ota"]["release_url"] == "https://example.com/releases/1.0.0"
         assert build["factory"]["summary"] == "Garden release 1.0.0"

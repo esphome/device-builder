@@ -499,6 +499,7 @@ class FirmwareRepositoryController:
             "esphome_name": esphome_name,
             "friendly_name": friendly_name,
             "platform": platform.strip().lower(),
+            "chip_family": _repository_chip_family(storage, platform),
             "summary": summary,
             "release_url": release_url or None,
             "version": version,
@@ -818,9 +819,10 @@ def _public_firmware_manifest(
     record: dict[str, Any], artifact_type: str | None, access_token: str | None = None
 ) -> dict[str, Any]:
     artifact_types = (artifact_type,) if artifact_type is not None else ("ota", "factory")
-    chip_family = str(record.get("platform", "unknown")).strip().lower()
-    if chip_family.startswith("esp32"):
-        chip_family = "esp32"
+    chip_family = record.get("chip_family")
+    if not chip_family:
+        platform = str(record.get("platform") or "unknown").strip().upper()
+        chip_family = "UNKNOWN" if platform == "ESP32" else platform
     build: dict[str, Any] = {"chipFamily": chip_family or "unknown"}
     for selected_type in artifact_types:
         relative_bin = record.get(f"{selected_type}_bin")
@@ -871,6 +873,16 @@ def _repository_platform(source_yaml: Path, config: dict[str, Any], storage: Any
             or "unknown"
         )
     return platform.strip().lower()
+
+
+def _repository_chip_family(storage: Any, platform: str) -> str:
+    target_platform = getattr(storage, "target_platform", None)
+    chip_family = str(target_platform or platform).strip().upper()
+    if not target_platform and chip_family == "ESP32":
+        return "UNKNOWN"
+    if chip_family.startswith("ESP32") and len(chip_family) > len("ESP32"):
+        return f"ESP32-{chip_family[5:].lstrip('-')}"
+    return chip_family
 
 
 def _repository_friendly_name(esphome_config: dict[str, Any], esphome_name: str) -> str:
