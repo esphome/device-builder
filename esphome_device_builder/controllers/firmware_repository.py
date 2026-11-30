@@ -47,7 +47,7 @@ class FirmwareRepositoryController:
         self.root = device_builder.settings.config_dir / "repos"
         self._records: dict[tuple[str, str], dict[str, Any]] = {}
         self._access_tokens: dict[str, dict[str, str]] = {}
-        self._authenticate_public = False
+        self._allow_unauthenticated = False
         self._lock = asyncio.Lock()
         self._listener_lock = asyncio.Lock()
         self._index_loaded = False
@@ -59,24 +59,24 @@ class FirmwareRepositoryController:
         return self._index_loaded
 
     async def start(
-        self, *, access_enabled: bool = False, authenticate_public: bool = False
+        self, *, access_enabled: bool = False, allow_unauthenticated: bool = False
     ) -> None:
         """Load repository metadata and bind the listener when enabled."""
         await run_in_executor(self._load_index)
         self._access_tokens = await run_in_executor(self._load_access_tokens_sync)
         self._index_loaded = True
         await self.configure_public_access(
-            enabled=access_enabled, authenticate_public=authenticate_public
+            enabled=access_enabled, allow_unauthenticated=allow_unauthenticated
         )
 
-    async def configure_public_access(self, *, enabled: bool, authenticate_public: bool) -> None:
+    async def configure_public_access(self, *, enabled: bool, allow_unauthenticated: bool) -> None:
         """Reconcile the listener and token-authentication preference."""
         async with self._listener_lock:
-            self._authenticate_public = authenticate_public
+            self._allow_unauthenticated = allow_unauthenticated
             if not enabled:
                 await self._stop_public_listener()
                 return
-            if authenticate_public:
+            if allow_unauthenticated:
                 _LOGGER.warning(
                     "Firmware update endpoints allow unauthenticated access; "
                     "firmware may contain credentials"
@@ -341,7 +341,7 @@ class FirmwareRepositoryController:
         )
 
     async def _authorize_public_request(self, request: web.Request) -> str | None:
-        if self._authenticate_public:
+        if self._allow_unauthenticated:
             return None
         token = request.query.get("token", "")
         if not token or len(token) > 512:

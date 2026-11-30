@@ -1011,8 +1011,8 @@ class DeviceBuilder:
                     access_enabled=(
                         preferences.firmware_repository_access_enabled if preferences else False
                     ),
-                    authenticate_public=(
-                        preferences.firmware_repository_authenticate_public
+                    allow_unauthenticated=(
+                        preferences.firmware_repository_allow_unauthenticated
                         if preferences
                         else False
                     ),

@@ -314,16 +314,16 @@ async def test_public_listener_preference_starts_and_stops_runner(
     start_listener = AsyncMock()
     monkeypatch.setattr(controller, "_start_public_listener", start_listener)
 
-    await controller.configure_public_access(enabled=True, authenticate_public=True)
+    await controller.configure_public_access(enabled=True, allow_unauthenticated=True)
     start_listener.assert_awaited_once()
     assert "firmware may contain credentials" in caplog.text
 
     runner = SimpleNamespace(cleanup=AsyncMock())
     controller._runner = runner
-    await controller.configure_public_access(enabled=False, authenticate_public=False)
+    await controller.configure_public_access(enabled=False, allow_unauthenticated=False)
     runner.cleanup.assert_awaited_once()
     assert controller._runner is None
-    assert controller._authenticate_public is False
+    assert controller._allow_unauthenticated is False
 
 
 @pytest.mark.asyncio
@@ -410,7 +410,7 @@ async def test_public_manifest_download_and_runtime_md5(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controller = await run_in_executor(_controller, tmp_path, monkeypatch)
-    controller._authenticate_public = True
+    controller._allow_unauthenticated = True
     await run_in_executor(_write_variants, tmp_path / "build")
     await run_in_executor(_write_yaml, tmp_path, "1.0.0")
     binary = tmp_path / "build" / "firmware.bin"
@@ -746,7 +746,7 @@ async def test_public_routes_reject_invalid_or_missing_artifacts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controller = await run_in_executor(_controller, tmp_path, monkeypatch)
-    controller._authenticate_public = True
+    controller._allow_unauthenticated = True
     await run_in_executor(_write_yaml, tmp_path, "1.0.0")
     await run_in_executor(controller._save_sync, "garden.yaml", _resolved_config("garden", "1.0.0"))
     await run_in_executor(controller._publish_sync, "garden", "1.0.0")
@@ -804,12 +804,12 @@ async def test_public_listener_bind_and_cleanup(
 
     if fail_bind:
         with pytest.raises(OSError, match="bind"):
-            await controller.configure_public_access(enabled=True, authenticate_public=False)
+            await controller.configure_public_access(enabled=True, allow_unauthenticated=False)
         runner.cleanup.assert_awaited_once()
         assert controller._runner is None
     else:
-        await controller.configure_public_access(enabled=True, authenticate_public=False)
-        await controller.configure_public_access(enabled=True, authenticate_public=False)
+        await controller.configure_public_access(enabled=True, allow_unauthenticated=False)
+        await controller.configure_public_access(enabled=True, allow_unauthenticated=False)
         assert controller.index_loaded
         assert controller._runner is runner
         site.start.assert_awaited_once()

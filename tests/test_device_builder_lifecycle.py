@@ -152,7 +152,7 @@ async def test_firmware_repository_startup_hook_keeps_listener_running(
     db = DeviceBuilder(make_settings(with_core_path=True))
     db.config = MagicMock()
     db.config.prefs.snapshot.return_value.firmware_repository_access_enabled = False
-    db.config.prefs.snapshot.return_value.firmware_repository_authenticate_public = True
+    db.config.prefs.snapshot.return_value.firmware_repository_allow_unauthenticated = True
     repository = MagicMock()
     repository.start = AsyncMock()
     repository.stop = AsyncMock()
@@ -160,7 +160,7 @@ async def test_firmware_repository_startup_hook_keeps_listener_running(
 
     await db._start_firmware_repository_site(MagicMock())
 
-    repository.start.assert_awaited_once_with(access_enabled=False, authenticate_public=True)
+    repository.start.assert_awaited_once_with(access_enabled=False, allow_unauthenticated=True)
     repository.stop.assert_not_awaited()
     db._executor.shutdown(wait=True)
     db._executor = None
@@ -215,7 +215,7 @@ async def test_firmware_repository_bind_failure_keeps_repository_available(
     db = DeviceBuilder(make_settings(with_core_path=True))
     db.config = MagicMock()
     db.config.prefs.snapshot.return_value.firmware_repository_access_enabled = True
-    db.config.prefs.snapshot.return_value.firmware_repository_authenticate_public = True
+    db.config.prefs.snapshot.return_value.firmware_repository_allow_unauthenticated = True
     repository = FirmwareRepositoryController(db)
     monkeypatch.setattr(
         repository, "_start_public_listener", AsyncMock(side_effect=OSError("bind"))

@@ -950,14 +950,14 @@ async def test_set_prefs_reconciles_public_firmware_repository_listener(tmp_path
 
     result = await controller.set_prefs(
         firmware_repository_access_enabled=True,
-        firmware_repository_authenticate_public=False,
+        firmware_repository_allow_unauthenticated=False,
     )
 
     assert result.firmware_repository_access_enabled is True
-    assert result.firmware_repository_authenticate_public is False
+    assert result.firmware_repository_allow_unauthenticated is False
     assert controller.prefs.snapshot().firmware_repository_access_enabled is True
     repository.configure_public_access.assert_awaited_once_with(
-        enabled=True, authenticate_public=False
+        enabled=True, allow_unauthenticated=False
     )
 
 
@@ -968,9 +968,9 @@ async def test_enabling_firmware_repository_requires_tokens_by_default(tmp_path:
 
     result = await controller.set_prefs(firmware_repository_access_enabled=True)
 
-    assert result.firmware_repository_authenticate_public is False
+    assert result.firmware_repository_allow_unauthenticated is False
     repository.configure_public_access.assert_awaited_once_with(
-        enabled=True, authenticate_public=False
+        enabled=True, allow_unauthenticated=False
     )
 
 
@@ -1092,13 +1092,7 @@ def test_preferences_decode_migrates_old_firmware_repository_switch() -> None:
     prefs = _decode(b'{"firmware_repository_public_enabled":true}')
 
     assert prefs.firmware_repository_access_enabled is True
-    assert prefs.firmware_repository_authenticate_public is False
-
-
-def test_preferences_decode_preserves_explicit_open_firmware_access() -> None:
-    prefs = _decode(b'{"firmware_repository_authenticate_public":true}')
-
-    assert prefs.firmware_repository_authenticate_public is True
+    assert prefs.firmware_repository_allow_unauthenticated is False
 
 
 async def test_set_prefs_reconcile_failure_leaves_store_untouched(tmp_path: Path) -> None:

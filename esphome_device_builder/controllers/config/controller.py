@@ -120,7 +120,7 @@ class ConfigController:
         repository = self._db.firmware_repository
         repository_fields = {
             "firmware_repository_access_enabled",
-            "firmware_repository_authenticate_public",
+            "firmware_repository_allow_unauthenticated",
         }
         if ("version_history_enabled" in update_fields and version_history is not None) or (
             repository_fields.intersection(update_fields) and repository is not None
@@ -133,7 +133,7 @@ class ConfigController:
             if repository_fields.intersection(update_fields) and repository is not None:
                 await repository.configure_public_access(
                     enabled=candidate.firmware_repository_access_enabled,
-                    authenticate_public=candidate.firmware_repository_authenticate_public,
+                    allow_unauthenticated=candidate.firmware_repository_allow_unauthenticated,
                 )
         return self.prefs.update(update_fields)
 
