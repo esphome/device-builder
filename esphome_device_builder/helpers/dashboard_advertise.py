@@ -189,14 +189,15 @@ def _local_addresses() -> list[str]:
       comes back. Hosts with many virtual interfaces (VPN, awdl,
       utun*) can carry a dozen link-local addresses that just
       inflate the announcement without adding reachability.
-    * **Virtualisation / container bridges** — ``docker*``,
-      ``veth*``, ``cni*``, ``virbr*``, ``vEthernet*`` prefixes
-      plus Docker's ``br-<12 hex>`` user-defined networks (real
-      LAN bridges like ``br-lan`` keep their IP). Host-namespace-
-      scoped; advertising ``172.17.0.1`` from ``docker0`` points
-      peers with the same default Docker subnet at their own
-      bridge gateway. See ``_VIRTUAL_BRIDGE_PREFIXES`` +
-      ``_DOCKER_USER_BRIDGE_RE``.
+    * **Virtualisation / container bridges** — see
+      ``_VIRTUAL_BRIDGE_PREFIXES`` and ``_DOCKER_USER_BRIDGE_RE``.
+      Real LAN bridges like ``br-lan`` keep their IP. Advertising
+      ``172.17.0.1`` from ``docker0`` points peers with the same
+      default Docker subnet at their own bridge gateway.
+      On Windows, the Hyper-V driver description also matches
+      external vSwitch adapters carrying the host's LAN IP;
+      those addresses are filtered too. The description cannot
+      distinguish them from internal Hyper-V switches.
 
     Setting ``parsed_addresses`` explicitly is what fixes the
     "127.0.0.1 / ::1 / fe80::1 only" advertise we saw on macOS:
