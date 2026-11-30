@@ -47,7 +47,7 @@ class FirmwareRepositoryController:
         self.root = device_builder.settings.config_dir / "repos"
         self._records: dict[tuple[str, str], dict[str, Any]] = {}
         self._access_tokens: dict[str, dict[str, str]] = {}
-        self._authenticate_public = True
+        self._authenticate_public = False
         self._lock = asyncio.Lock()
         self._listener_lock = asyncio.Lock()
         self._index_loaded = False
@@ -59,7 +59,7 @@ class FirmwareRepositoryController:
         return self._index_loaded
 
     async def start(
-        self, *, access_enabled: bool = False, authenticate_public: bool = True
+        self, *, access_enabled: bool = False, authenticate_public: bool = False
     ) -> None:
         """Load repository metadata and bind the listener when enabled."""
         await run_in_executor(self._load_index)
@@ -76,6 +76,11 @@ class FirmwareRepositoryController:
             if not enabled:
                 await self._stop_public_listener()
                 return
+            if authenticate_public:
+                _LOGGER.warning(
+                    "Firmware update endpoints allow unauthenticated access; "
+                    "firmware may contain credentials"
+                )
             if self._runner is not None:
                 return
             if not self._index_loaded:

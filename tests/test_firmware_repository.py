@@ -306,7 +306,7 @@ async def test_public_listener_stays_closed_by_default(
 
 @pytest.mark.asyncio
 async def test_public_listener_preference_starts_and_stops_runner(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     controller = await run_in_executor(_controller, tmp_path, monkeypatch)
     start_listener = AsyncMock()
@@ -314,6 +314,7 @@ async def test_public_listener_preference_starts_and_stops_runner(
 
     await controller.configure_public_access(enabled=True, authenticate_public=True)
     start_listener.assert_awaited_once()
+    assert "firmware may contain credentials" in caplog.text
 
     runner = SimpleNamespace(cleanup=AsyncMock())
     controller._runner = runner
@@ -407,6 +408,7 @@ async def test_public_manifest_download_and_runtime_md5(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    controller._authenticate_public = True
     await run_in_executor(_write_variants, tmp_path / "build")
     await run_in_executor(_write_yaml, tmp_path, "1.0.0")
     binary = tmp_path / "build" / "firmware.bin"
@@ -484,6 +486,8 @@ async def test_public_update_routes_require_allowlisted_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    monkeypatch.setattr(controller, "_start_public_listener", AsyncMock())
+    await controller.start(access_enabled=True)
     await run_in_executor(_write_variants, tmp_path / "build")
     await run_in_executor(_write_yaml, tmp_path, "1.0.0")
     await run_in_executor(
@@ -507,8 +511,6 @@ async def test_public_update_routes_require_allowlisted_token(
         token_store = tmp_path / ".device-builder-firmware-allowlist.json"
         if os.name == "posix":
             assert stat.S_IMODE(token_store.stat().st_mode) == 0o600
-        controller._authenticate_public = False
-
         assert (await client.get("/update?device=garden")).status == 401
         assert (await client.get("/update?device=garden&token=invalid")).status == 401
         assert (await client.get("/update/firmware?device=garden&type=ota")).status == 401

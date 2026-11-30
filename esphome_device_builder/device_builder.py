@@ -1012,7 +1012,9 @@ class DeviceBuilder:
                         preferences.firmware_repository_access_enabled if preferences else False
                     ),
                     authenticate_public=(
-                        preferences.firmware_repository_authenticate_public if preferences else True
+                        preferences.firmware_repository_authenticate_public
+                        if preferences
+                        else False
                     ),
                 )
             except Exception:

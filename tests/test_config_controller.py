@@ -961,6 +961,19 @@ async def test_set_prefs_reconciles_public_firmware_repository_listener(tmp_path
     )
 
 
+async def test_enabling_firmware_repository_requires_tokens_by_default(tmp_path: Path) -> None:
+    controller = _make_controller(tmp_path)
+    repository = SimpleNamespace(configure_public_access=AsyncMock())
+    controller._db.firmware_repository = repository
+
+    result = await controller.set_prefs(firmware_repository_access_enabled=True)
+
+    assert result.firmware_repository_authenticate_public is False
+    repository.configure_public_access.assert_awaited_once_with(
+        enabled=True, authenticate_public=False
+    )
+
+
 async def test_set_prefs_public_firmware_listener_failure_leaves_preference_untouched(
     tmp_path: Path,
 ) -> None:
@@ -1000,6 +1013,12 @@ def test_preferences_decode_migrates_old_firmware_repository_switch() -> None:
     prefs = _decode(b'{"firmware_repository_public_enabled":true}')
 
     assert prefs.firmware_repository_access_enabled is True
+    assert prefs.firmware_repository_authenticate_public is False
+
+
+def test_preferences_decode_preserves_explicit_open_firmware_access() -> None:
+    prefs = _decode(b'{"firmware_repository_authenticate_public":true}')
+
     assert prefs.firmware_repository_authenticate_public is True
 
 

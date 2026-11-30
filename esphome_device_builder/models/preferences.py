@@ -103,7 +103,7 @@ class UserPreferences(DashboardModel):
     # Expose the firmware update API on port 6070.
     firmware_repository_access_enabled: bool = False
     # Keep update endpoints open, or require an allowlisted token.
-    firmware_repository_authenticate_public: bool = True
+    firmware_repository_authenticate_public: bool = False
 
     # Highest onboarding-flow version the user has acknowledged.
     # Default 0 ⇒ never gone through onboarding; the dashboard
