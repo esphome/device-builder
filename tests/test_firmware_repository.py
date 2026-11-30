@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import stat
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -81,6 +82,20 @@ def _write_variants(build_dir: Path) -> None:
 
 def _read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _track_resolution_off_loop(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    loop_thread = threading.get_ident()
+    resolve_under_root = repository_module.resolve_under_root
+    resolved_paths: list[Path] = []
+
+    def resolve_off_loop(target: Path, root: Path) -> Path:
+        assert threading.get_ident() != loop_thread
+        resolved_paths.append(target)
+        return resolve_under_root(target, root)
+
+    monkeypatch.setattr(repository_module, "resolve_under_root", resolve_off_loop)
+    return resolved_paths
 
 
 def _resolved_config(
@@ -352,6 +367,7 @@ async def test_public_manifest_download_and_runtime_md5(
     )
     await run_in_executor(controller._publish_sync, "garden", "1.0.0")
     controller._records[("garden", "1.0.0")]["platform"] = "unknown"
+    resolved_paths = _track_resolution_off_loop(monkeypatch)
     app = web.Application()
     app.router.add_get("/update", controller._http_update_manifest)
     app.router.add_get("/update/firmware", controller._http_firmware)
@@ -362,6 +378,7 @@ async def test_public_manifest_download_and_runtime_md5(
     try:
         manifest_response = await client.get("/update?device=garden")
         manifest = await manifest_response.json()
+        assert len(resolved_paths) == 1
         assert manifest["name"] == "Garden Display Name"
         build = manifest["builds"][0]
         assert build["chipFamily"] == "esp32"

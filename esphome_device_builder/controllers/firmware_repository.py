@@ -284,7 +284,9 @@ class FirmwareRepositoryController:
             raise web.HTTPNotFound
         try:
             if record.get("platform") in {None, "", "unknown"}:
-                yaml_path = resolve_under_root(self.root / record["yaml"], self.root)
+                yaml_path = await run_in_executor(
+                    resolve_under_root, self.root / record["yaml"], self.root
+                )
                 platform = await run_in_executor(_platform_from_yaml_file, yaml_path)
                 if platform:
                     record["platform"] = platform
