@@ -486,6 +486,28 @@ async def test_revert_reloads_the_scanner_when_devices_is_up(
     devices.reload_configuration.assert_awaited_once_with("livingroom.yaml")
 
 
+async def test_revert_restores_repository_entries(
+    tmp_path: Path, firmware_controller_factory: FirmwareControllerFactory
+) -> None:
+    controller = firmware_controller_factory()
+    repository = MagicMock()
+    repository.rename_configuration = AsyncMock()
+    controller._db.firmware_repository = repository
+    _seed_kitchen(tmp_path)
+    (tmp_path / "livingroom.yaml").write_text("esphome:\n  name: livingroom\n", encoding="utf-8")
+    tail = _tail_job(status=JobStatus.FAILED)
+    tail.repository_migrated = True
+
+    await rename_flow.revert_rename(controller, tail)
+
+    repository.rename_configuration.assert_awaited_once_with(
+        "livingroom.yaml",
+        "kitchen.yaml",
+        new_esphome_name="kitchen",
+        new_friendly_name="kitchen",
+    )
+
+
 def test_on_job_terminal_ignores_completed_tails_and_non_tails(
     firmware_controller_factory: FirmwareControllerFactory,
 ) -> None:
@@ -553,6 +575,46 @@ async def test_rename_chain_uses_caller_supplied_content(
 
     written = (tmp_path / "livingroom.yaml").read_text(encoding="utf-8")
     assert "comment: threaded" in written
+
+
+async def test_rename_defers_repository_migration_until_compile_succeeds(
+    tmp_path: Path, firmware_controller_factory: FirmwareControllerFactory
+) -> None:
+    controller = firmware_controller_factory(with_queue=True)
+    _seed_kitchen(tmp_path)
+    repository = MagicMock()
+    repository.rename_configuration = AsyncMock()
+    controller._db.firmware_repository = repository
+
+    head, tail = await controller.rename_chain(configuration="kitchen.yaml", new_name="livingroom")
+
+    repository.rename_configuration.assert_not_awaited()
+    assert tail.repository_migrated is False
+    assert head.status is JobStatus.QUEUED
+
+
+async def test_upload_tail_migrates_repository_before_upload(
+    tmp_path: Path, firmware_controller_factory: FirmwareControllerFactory
+) -> None:
+    controller = firmware_controller_factory()
+    controller._db.firmware_repository = MagicMock()
+    controller._db.firmware_repository.rename_configuration = AsyncMock()
+    controller._persist_jobs = AsyncMock()
+    (tmp_path / "livingroom.yaml").write_text(
+        "esphome:\n  name: livingroom\n  friendly_name: Living Room\n", encoding="utf-8"
+    )
+    tail = _tail_job()
+
+    await rename_flow.migrate_repository_before_upload(controller, tail)
+
+    controller._db.firmware_repository.rename_configuration.assert_awaited_once_with(
+        "kitchen.yaml",
+        "livingroom.yaml",
+        new_esphome_name="livingroom",
+        new_friendly_name="Living Room",
+    )
+    assert tail.repository_migrated is True
+    controller._persist_jobs.assert_awaited_once()
 
 
 @pytest.mark.parametrize("friendly_name", ["Kitchen", "Living Room"])

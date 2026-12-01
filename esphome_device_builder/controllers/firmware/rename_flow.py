@@ -67,9 +67,9 @@ async def begin_rename(
 
     if new_content is None:
         new_content = rewrite_rename_content(existing, new_name, remedy=RENAME_REMEDY)
-    port = await resolve_old_device_address(
-        controller, configuration, resolved_device_name(parse_esphome_meta(existing), configuration)
-    )
+    old_meta = parse_esphome_meta(existing)
+    old_name = resolved_device_name(old_meta, configuration)
+    port = await resolve_old_device_address(controller, configuration, old_name)
     build_source = controller._resolve_install_source()
 
     async with controller.state.rename_fs_lock:
@@ -123,6 +123,30 @@ async def begin_rename(
             stage=_stage,
         )
     return head, tail
+
+
+async def migrate_repository_before_upload(
+    controller: FirmwareController, job: FirmwareJob
+) -> None:
+    """Move repository entries after compile and before the rename OTA upload."""
+    repository = controller._db.firmware_repository
+    if repository is None or job.repository_migrated:
+        return
+    settings = controller._db.settings
+    new_filename = job.new_filename
+    new_meta = await run_in_executor(
+        lambda: parse_esphome_meta(
+            read_device_config(settings.rel_path(new_filename), new_filename)
+        )
+    )
+    await repository.rename_configuration(
+        job.configuration,
+        new_filename,
+        new_esphome_name=job.new_name,
+        new_friendly_name=new_meta.friendly_name or job.new_name,
+    )
+    job.repository_migrated = True
+    await controller._persist_jobs()
 
 
 def active_chain_owns_target(
@@ -209,6 +233,29 @@ async def revert_rename(controller: FirmwareController, job: FirmwareJob) -> Non
             if other.is_rename_tail and other.new_name == job.new_name:
                 return
         settings = controller._db.settings
+        repository = controller._db.firmware_repository
+        if repository is not None and job.repository_migrated:
+            try:
+
+                def _read_old_meta():
+                    path = settings.rel_path(job.configuration)
+                    return parse_esphome_meta(read_device_config(path, job.configuration))
+
+                old_meta = await run_in_executor(_read_old_meta)
+                old_name = resolved_device_name(old_meta, job.configuration)
+                await repository.rename_configuration(
+                    job.new_filename,
+                    job.configuration,
+                    new_esphome_name=old_name,
+                    new_friendly_name=old_meta.friendly_name or old_name,
+                )
+            except Exception:
+                _LOGGER.warning(
+                    "Could not restore firmware repository entries for failed rename %s -> %s",
+                    job.configuration,
+                    job.new_name,
+                    exc_info=True,
+                )
 
         try:
             # Drops the head compile's outputs (build tree, StorageJSON,

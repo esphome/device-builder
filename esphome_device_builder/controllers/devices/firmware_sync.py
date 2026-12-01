@@ -69,6 +69,7 @@ def on_job_completed(controller: DevicesController, event: Event[JobLifecycleDat
                     new_configuration,
                     new_esphome_name=new_name,
                     new_friendly_name=job.new_friendly_name,
+                    repository_migrated=job.repository_migrated,
                 )
             )
         else:
@@ -246,12 +247,13 @@ async def migrate_metadata_then_scan(
     *,
     new_esphome_name: str | None = None,
     new_friendly_name: str | None = None,
+    repository_migrated: bool = False,
 ) -> None:
     """Move the renamed device's metadata before the scan rebuilds it."""
     # The tail flashed the new name; a completed RENAME reaches no other clear.
     controller._clear_deployed_name(old_configuration)
     repository = controller._db.firmware_repository
-    if repository is not None:
+    if repository is not None and not repository_migrated:
         try:
             await repository.rename_configuration(
                 old_configuration,

@@ -49,7 +49,7 @@ from esphome_device_builder.controllers.firmware.constants import (
     _MAX_OUTPUT_LINES_INFLIGHT,
 )
 from esphome_device_builder.controllers.remote_build.env_provisioner import EnvProvisionError
-from esphome_device_builder.models import EventType, JobFailureReason, JobStatus
+from esphome_device_builder.models import EventType, JobFailureReason, JobStatus, JobType
 from tests.controllers.firmware.conftest import (
     kill_pid,
     wait_dead,
@@ -167,6 +167,57 @@ async def test_compile_runs_subprocess_to_completion(
     assert len(captured["job_completed"]) == 1
     assert captured["job_failed"] == []
     assert captured["job_cancelled"] == []
+
+
+async def test_rename_compile_failure_leaves_repository_artifacts_untouched(
+    firmware_controller_factory: FirmwareControllerFactory, tmp_path: Path
+) -> None:
+    controller = firmware_controller_factory(with_queue=True)
+    _wire_real_queue(controller)
+    _fake_esphome(controller, "import sys\nsys.exit(7)\n")
+    _seed_yaml(tmp_path)
+    repository = AsyncMock()
+    controller._db.firmware_repository = repository
+
+    head, tail = await controller.rename_chain(configuration="kitchen.yaml", new_name="livingroom")
+    await _run_until_terminal(controller)
+
+    assert head.status is JobStatus.FAILED
+    assert tail.status is JobStatus.CANCELLED
+    repository.rename_configuration.assert_not_awaited()
+
+
+async def test_rename_migrates_repository_before_upload_subprocess(
+    firmware_controller_factory: FirmwareControllerFactory,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = firmware_controller_factory(with_queue=True)
+    _wire_real_queue(controller)
+    _fake_esphome(controller, "print('INFO operation completed')\n")
+    _seed_yaml(tmp_path)
+    repository = AsyncMock()
+    controller._db.firmware_repository = repository
+    build_command = controller._build_command
+
+    def assert_repository_migrated_before_upload(job_type, *args, **kwargs):
+        if job_type is JobType.UPLOAD:
+            repository.rename_configuration.assert_awaited_once()
+        return build_command(job_type, *args, **kwargs)
+
+    monkeypatch.setattr(controller, "_build_command", assert_repository_migrated_before_upload)
+
+    head, tail = await controller.rename_chain(configuration="kitchen.yaml", new_name="livingroom")
+    await _run_until_terminal(controller)
+
+    assert head.status is JobStatus.COMPLETED
+    assert tail.status is JobStatus.COMPLETED
+    repository.rename_configuration.assert_awaited_once_with(
+        "kitchen.yaml",
+        "livingroom.yaml",
+        new_esphome_name="livingroom",
+        new_friendly_name="livingroom",
+    )
 
 
 # ---------------------------------------------------------------------------

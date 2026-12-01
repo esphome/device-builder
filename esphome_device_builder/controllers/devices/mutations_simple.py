@@ -347,11 +347,12 @@ async def _config_only_rename(
         repository = controller._db.firmware_repository
         if repository is not None:
             try:
+                repository_friendly_name = parse_esphome_meta(new_content).friendly_name or new_name
                 await repository.rename_configuration(
                     configuration,
                     new_filename,
                     new_esphome_name=new_name,
-                    new_friendly_name=new_friendly_name,
+                    new_friendly_name=repository_friendly_name,
                 )
             except Exception:
                 _LOGGER.exception(
