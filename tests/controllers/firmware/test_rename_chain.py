@@ -508,6 +508,27 @@ async def test_revert_restores_repository_entries(
     )
 
 
+async def test_revert_continues_when_repository_restore_fails(
+    tmp_path: Path,
+    firmware_controller_factory: FirmwareControllerFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    controller = firmware_controller_factory()
+    repository = MagicMock()
+    repository.rename_configuration = AsyncMock(side_effect=RuntimeError("repository unavailable"))
+    controller._db.firmware_repository = repository
+    _seed_kitchen(tmp_path)
+    new_yaml = tmp_path / "livingroom.yaml"
+    new_yaml.write_text("esphome:\n  name: livingroom\n", encoding="utf-8")
+    tail = _tail_job(status=JobStatus.FAILED)
+    tail.repository_migrated = True
+
+    await rename_flow.revert_rename(controller, tail)
+
+    assert "Could not restore firmware repository entries" in caplog.text
+    assert not new_yaml.exists()
+
+
 def test_on_job_terminal_ignores_completed_tails_and_non_tails(
     firmware_controller_factory: FirmwareControllerFactory,
 ) -> None:
