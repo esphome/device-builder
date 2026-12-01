@@ -12,6 +12,7 @@ from ...helpers.async_ import run_in_executor
 from ...helpers.build_artifacts import remove_device_files
 from ...helpers.device_config import read_device_config
 from ...helpers.device_yaml import (
+    EsphomeMeta,
     configuration_filename,
     parse_esphome_meta,
     resolved_device_name,
@@ -237,7 +238,7 @@ async def revert_rename(controller: FirmwareController, job: FirmwareJob) -> Non
         if repository is not None and job.repository_migrated:
             try:
 
-                def _read_old_meta():
+                def _read_old_meta() -> EsphomeMeta:
                     path = settings.rel_path(job.configuration)
                     return parse_esphome_meta(read_device_config(path, job.configuration))
 
