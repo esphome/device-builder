@@ -111,6 +111,19 @@ async def test_delete_wipes_build_directory(
 
 
 @pytest.mark.usefixtures("redirect_storage_path")
+async def test_delete_without_firmware_repository_still_succeeds(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    controller = make_controller(tmp_path)
+    controller._db.firmware_repository = None
+    yaml_path, _ = _seed_device(tmp_path, "kitchen.yaml")
+
+    await controller._delete_single("kitchen.yaml")
+
+    assert not yaml_path.exists()
+
+
+@pytest.mark.usefixtures("redirect_storage_path")
 async def test_delete_wipes_idedata_when_no_build_path(
     tmp_path: Path, make_controller: MakeControllerFactory
 ) -> None:

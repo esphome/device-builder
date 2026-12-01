@@ -255,6 +255,18 @@ def test_same_esphome_name_in_different_yaml_files_has_separate_repositories(
 
 
 @pytest.mark.asyncio
+async def test_delete_configuration_without_releases_is_noop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+
+    await controller.delete_configuration("missing.yaml")
+
+    assert controller._records == {}
+    assert _read_json(controller.root / "repository.json")["firmwares"] == []
+
+
+@pytest.mark.asyncio
 async def test_delete_configuration_removes_all_versions_and_artifacts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
