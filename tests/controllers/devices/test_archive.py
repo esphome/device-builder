@@ -20,6 +20,7 @@ import asyncio
 import logging
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -649,12 +650,15 @@ async def test_delete_archived_removes_yaml_and_sidecars(
     validated_json_path.write_text('{"v": 1, "config": {"esphome": {}}}', encoding="utf-8")
 
     controller = make_controller(tmp_path)
+    repository = AsyncMock()
+    controller._db.firmware_repository = repository
     await controller._delete_archived_single("kitchen.yaml")
 
     assert not (archive_dir / "kitchen.yaml").exists()
     assert not storage_path.exists()
     assert not validated_path.exists()
     assert not validated_json_path.exists()
+    repository.delete_configuration.assert_awaited_once_with("kitchen.yaml")
 
 
 async def test_delete_archived_preserves_active_sidecars(
@@ -682,12 +686,15 @@ async def test_delete_archived_preserves_active_sidecars(
     storage_path.write_text('{"name":"active"}', encoding="utf-8")
 
     controller = make_controller(tmp_path)
+    repository = AsyncMock()
+    controller._db.firmware_repository = repository
     await controller._delete_archived_single("kitchen.yaml")
 
     assert not (archive_dir / "kitchen.yaml").exists()
     # Active YAML and its sidecars survive untouched.
     assert (tmp_path / "kitchen.yaml").read_text() == ("esphome:\n  name: kitchen-active\n")
     assert storage_path.read_text() == '{"name":"active"}'
+    repository.delete_configuration.assert_not_awaited()
 
 
 async def test_delete_archived_succeeds_without_sidecars(

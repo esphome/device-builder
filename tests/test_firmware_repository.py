@@ -255,6 +255,49 @@ def test_same_esphome_name_in_different_yaml_files_has_separate_repositories(
 
 
 @pytest.mark.asyncio
+async def test_delete_configuration_removes_all_versions_and_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = await run_in_executor(_controller, tmp_path, monkeypatch)
+    await run_in_executor(_write_variants, tmp_path / "build")
+    await run_in_executor(_write_yaml, tmp_path, "1.0.0")
+    first = await run_in_executor(
+        controller._save_sync,
+        "garden.yaml",
+        _resolved_config("garden", "1.0.0"),
+        {"ota": "firmware.ota.bin", "factory": "firmware.factory.bin"},
+    )
+    build_info_path = tmp_path / "build" / "build_info.json"
+    build_info = _read_json(build_info_path)
+    build_info["build_time"] += 1
+    build_info_path.write_text(json.dumps(build_info), encoding="utf-8")
+    await run_in_executor(_write_yaml, tmp_path, "2.0.0")
+    second = await run_in_executor(
+        controller._save_sync,
+        "garden.yaml",
+        _resolved_config("garden", "2.0.0"),
+        {"ota": "firmware.ota.bin", "factory": "firmware.factory.bin"},
+    )
+    (tmp_path / "garden-copy.yaml").write_text("esphome:\n  name: garden-copy\n", encoding="utf-8")
+    other = await run_in_executor(
+        controller._save_sync, "garden-copy.yaml", _resolved_config("garden-copy", "1.0.0")
+    )
+
+    await controller.delete_configuration("garden.yaml")
+
+    assert set(controller._records) == {("garden-copy", "1.0.0")}
+    for record in (first, second):
+        for field in ("bin", "yaml", "ota_bin", "factory_bin"):
+            artifact = record.get(field)
+            if artifact:
+                assert not (controller.root / artifact).exists()
+    assert (controller.root / other["bin"]).is_file()
+    assert _read_json(controller.root / "repository.json")["firmwares"] == [
+        controller._records[("garden-copy", "1.0.0")]
+    ]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("new_friendly_name", "expected_friendly_name"),
     [(None, "Garden Display"), ("Living Room", "Living Room")],

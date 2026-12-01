@@ -190,6 +190,13 @@ class FirmwareRepositoryController:
             except OSError as err:
                 raise CommandError(ErrorCode.INTERNAL_ERROR, "Could not delete firmware") from err
 
+    async def delete_configuration(self, configuration: str) -> None:
+        """Delete every repository release and artifact for a device configuration."""
+        device = Path(configuration).stem
+        _validate_key(device, "delete")
+        async with self._lock:
+            await run_in_executor(self._delete_configuration_sync, device)
+
     async def rename_configuration(
         self,
         old_configuration: str,
@@ -574,6 +581,28 @@ class FirmwareRepositoryController:
         for path in paths:
             (self.root / path).unlink(missing_ok=True)
         self._write_index()
+
+    def _delete_configuration_sync(self, device: str) -> None:
+        records = {key: record for key, record in self._records.items() if key[0] == device}
+        if not records:
+            return
+        paths = {
+            path
+            for record in records.values()
+            for path in (
+                record.get("bin"),
+                record.get("yaml"),
+                record.get("ota_bin"),
+                record.get("factory_bin"),
+            )
+            if isinstance(path, str)
+        }
+        for path in paths:
+            (self.root / path).unlink(missing_ok=True)
+        self._records = {key: record for key, record in self._records.items() if key not in records}
+        self._write_index()
+        with contextlib.suppress(OSError):
+            (self.root / device).rmdir()
 
     def _rename_configuration_sync(
         self,

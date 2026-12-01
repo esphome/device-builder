@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -91,6 +92,8 @@ async def test_delete_wipes_build_directory(
     state on the next compile and we leak disk on every churn.
     """
     controller = make_controller(tmp_path)
+    repository = AsyncMock()
+    controller._db.firmware_repository = repository
     yaml_path, build_path = _seed_device(tmp_path, "kitchen.yaml")
     idedata, validated_yaml, validated_json = _cache_paths(tmp_path, "kitchen.yaml")
 
@@ -104,6 +107,7 @@ async def test_delete_wipes_build_directory(
     assert not idedata.exists()
     assert not validated_yaml.exists()
     assert not validated_json.exists()
+    repository.delete_configuration.assert_awaited_once_with("kitchen.yaml")
 
 
 @pytest.mark.usefixtures("redirect_storage_path")
