@@ -1,0 +1,1 @@
+Temporary file for testing the close-uneditable-fork-pr workflow. Do not merge.
