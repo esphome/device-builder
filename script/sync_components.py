@@ -118,7 +118,7 @@ _USER_AGENT = "esphome-device-builder-backend (https://github.com/esphome/device
 # ``controllers/components.py`` for the rationale (issue #325).
 sys.path.insert(0, str(_REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _board_mcus import board_mcus  # noqa: E402
+from _board_mcus import board_mcus, nrf52_board_variants, nrf52_variants  # noqa: E402
 from _catalog_split import (  # noqa: E402
     emit_body_with_roundtrip,
     prepare_next_bodies_dir,
@@ -3362,6 +3362,13 @@ def build_component_entry(
     _promote_multi_value_keys(config_entries)
     _promote_template_controls(component_id, config_entries)
 
+    implicit_frameworks, supported_platforms = _apply_framework_constraints(
+        dependencies,
+        (introspection.get("root_frameworks") or {}).get(domain),
+        _platform_arm_alternatives(domain, stem if domain else top_key, dependencies)
+        or _derive_supported_platforms(stem if domain else top_key, dependencies, introspection),
+        component_id=component_id,
+    )
     component = {
         "id": component_id,
         "name": _resolve_name(component_id, stem, docs.name),
@@ -3369,19 +3376,16 @@ def build_component_entry(
         "category": category,
         "docs_url": _strip_anchor(docs.url or ""),
         "image_url": image_map.get(component_id) or image_map.get(stem) or "",
-        "dependencies": _prune_alternative_platform_deps(dependencies, meta),
+        "dependencies": [
+            dep
+            for dep in _prune_alternative_platform_deps(dependencies, meta)
+            if dep not in implicit_frameworks
+        ],
         "multi_conf": (
             introspection.get("multi_conf", False) or component_id in _LIST_SCHEMA_MULTI_CONF
         ),
         "bus_constraints": bus_constraints,
-        "supported_platforms": (
-            _platform_arm_alternatives(domain, stem if domain else top_key, dependencies)
-            or _derive_supported_platforms(
-                stem if domain else top_key,
-                dependencies,
-                introspection,
-            )
-        ),
+        "supported_platforms": supported_platforms,
         # Resolved against referenced classes in ``build_catalog``; the
         # raw class→path map is stashed under ``_impl_class_paths`` until then.
         "provides": [],
@@ -4601,7 +4605,7 @@ def _emit_platform_capabilities_index() -> None:
         "board_mcus": board_mcus(),
         # And an nRF52's bootloader, when its YAML names only the board.
         "nrf52_board_bootloaders": _nrf52_board_bootloaders(),
-        "nrf52_board_variants": _nrf52_board_variants(),
+        "nrf52_board_variants": nrf52_board_variants(),
         "libretiny_families": list(_libretiny_families()),
         "logger_interface_defaults": logger_defaults,
         "logger_interface_values": logger_values,
@@ -4627,30 +4631,6 @@ def _nrf52_board_bootloaders() -> dict[str, str]:
         for board, info in sorted(BOARDS_ZEPHYR.items())
         if info.get(KEY_BOOTLOADER)
     }
-
-
-def _nrf52_variants() -> set[str]:
-    """Return the nRF52 chips ESPHome knows (``NRF54L15``); empty before it named them."""
-    from esphome.components.nrf52 import const
-
-    return set(getattr(const, "VARIANT_PORT_PINS", {}))
-
-
-def _nrf52_board_variants() -> dict[str, str]:
-    """``{board: variant}`` for the nRF52 boards ESPHome names, by its own board rule."""
-    from esphome.components import nrf52
-    from esphome.components.nrf52 import boards
-
-    board_variant = getattr(nrf52, "_board_variant", None)
-    if board_variant is None:
-        if _nrf52_variants():
-            raise RuntimeError(
-                "esphome names nRF52 chips but has no nrf52._board_variant to map boards"
-            )
-        return {}
-    aliases = getattr(boards, "BOARD_ALIASES", {})
-    names = {*boards.BOARDS_ZEPHYR, *aliases, *aliases.values()}
-    return {board: board_variant(board) for board in sorted(names)}
 
 
 def _logger_default_key(key: str) -> str:
@@ -4682,7 +4662,7 @@ def _logger_interface_snapshot() -> tuple[dict[str, str], list[str]]:
     known_keys = (
         {p.value for p in Platform}
         | {normalize_chip_variant(v) for v in VARIANTS}
-        | {normalize_chip_variant(v) for v in _nrf52_variants()}
+        | {normalize_chip_variant(v) for v in nrf52_variants()}
     )
     defaults: dict[str, str] = {}
     for key, value in sorted(raw.items()):
@@ -5942,6 +5922,17 @@ def introspect_component(component_id: str) -> dict[str, Any]:
         "is_target_platform": bool(getattr(manifest, "is_target_platform", False)),
         "platform_defaults": _collect_platform_defaults(manifest),
         "platform_constraints": platform_constraints,
+        "root_frameworks": {
+            domain: frameworks
+            for domain, item in [("", manifest), *platform_manifests_by_domain]
+            if (
+                frameworks := _root_frameworks(
+                    getattr(item, "config_schema", None),
+                    component_id=f"{domain}.{component_id}" if domain else component_id,
+                )
+            )
+            is not None
+        },
         "field_ranges": field_ranges,
         "field_range_bleed_keys": field_range_bleed_keys,
         "refined_bleed_keys": refined_bleed_keys,
@@ -10659,6 +10650,116 @@ def _expand_libretiny(platforms: Iterable[str]) -> list[str]:
         for name in (_libretiny_families() if platform == "libretiny" else (platform,))
     )
     return list(dict.fromkeys(expanded))
+
+
+def _root_frameworks(schema: Any, *, component_id: str) -> frozenset[str] | None:
+    """Read conjunctive framework validators on the component schema."""
+    _check_framework_gate_shape()
+    if isinstance(schema, vol.All):
+        gates = [
+            gate
+            for child in schema.validators
+            if (gate := _root_frameworks(child, component_id=component_id)) is not None
+        ]
+        return frozenset.intersection(*gates) if gates else None
+    if _is_framework_gate(schema):
+        try:
+            frameworks = _closure_nonlocals(schema)["frameworks"]
+        except (KeyError, ValueError) as exc:
+            # SystemExit bypasses build_catalog's per-file exception handler.
+            raise SystemExit(
+                f"{component_id}: {schema.__module__}.{schema.__qualname__} "
+                f"has an unreadable 'frameworks' closure ({exc}). Update _root_frameworks."
+            ) from exc
+        return frozenset(frameworks)
+    return None
+
+
+def _is_framework_gate(schema: Any) -> bool:
+    """Whether *schema* is a validator built by ``cv.only_with_framework``."""
+    return getattr(schema, "__module__", None) == "esphome.config_validation" and getattr(
+        schema, "__qualname__", ""
+    ).startswith("only_with_framework.")
+
+
+@cache
+def _check_framework_gate_shape() -> None:
+    """Fail the sync when ``cv.only_with_framework`` builds a gate ``_is_framework_gate`` misses."""
+    import esphome.config_validation as cv
+
+    gate = cv.only_with_framework("zephyr")
+    if not _is_framework_gate(gate):
+        raise SystemExit(
+            f"cv.only_with_framework now returns {gate.__module__}.{gate.__qualname__}; "
+            "update _is_framework_gate."
+        )
+
+
+@cache
+def _platform_framework_pairs() -> tuple[tuple[str, str], ...]:
+    """Read ESPHome's supported platform/framework pairs."""
+    try:
+        from esphome.const import PlatformFramework
+    except ImportError as exc:
+        _LOGGER.warning(
+            "Cannot import esphome.const.PlatformFramework (%s). "
+            "Skipping framework-based catalog constraints.",
+            exc,
+        )
+        return ()
+    return tuple(pair.value for pair in PlatformFramework)
+
+
+def _is_framework_dependency(framework: str, platform: str, loader: Any) -> bool:
+    """Check whether the platform auto-loads this framework without a YAML block."""
+    manifest = loader.get_component(framework)
+    target = loader.get_component(platform)
+    return (
+        manifest is not None
+        and getattr(manifest, "config_schema", None) is None
+        and target is not None
+        and framework in _resolve_auto_load(target.auto_load, platform)
+    )
+
+
+def _apply_framework_constraints(
+    dependencies: list[str],
+    frameworks: frozenset[str] | None,
+    platforms: list[str],
+    *,
+    component_id: str,
+) -> tuple[set[str], list[str]]:
+    """Project framework gates onto chips and identify their implicit dependencies."""
+    pairs = _platform_framework_pairs()
+    loader = _get_esphome_loader()
+    if not pairs or loader is None:
+        return set(), platforms
+    implicit_pairs = {
+        (platform, framework)
+        for platform, framework in pairs
+        if framework in dependencies
+        and framework not in _target_platform_names()
+        and _is_framework_dependency(framework, platform, loader)
+    }
+    implicit = {framework for _, framework in implicit_pairs}
+    if frameworks is None and not implicit:
+        return implicit, platforms
+    compatible = _expand_libretiny(
+        platform
+        for platform, framework in pairs
+        if (frameworks is None or framework in frameworks)
+        and (not implicit or (implicit <= {framework} and (platform, framework) in implicit_pairs))
+    )
+    if platforms:
+        compatible = [platform for platform in platforms if platform in compatible]
+    if not compatible:
+        # The per-file exception handler must not swallow a fatal catalog error.
+        raise SystemExit(
+            f"{component_id}: framework and platform constraints are disjoint "
+            f"(frameworks {sorted(frameworks) if frameworks is not None else 'any'}, "
+            f"implicit framework dependencies {sorted(implicit)}, platforms {platforms or 'any'})"
+        )
+    return implicit, compatible
 
 
 def _derive_supported_platforms(

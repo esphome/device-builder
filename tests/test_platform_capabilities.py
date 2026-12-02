@@ -31,12 +31,11 @@ from esphome_device_builder.definitions import (
     load_board_index,
     load_platform_capabilities_index,
 )
-from script import sync_components  # type: ignore[import-not-found]
-from script._board_mcus import board_mcus  # type: ignore[import-not-found]
+from script import _board_mcus, sync_components  # type: ignore[import-not-found]
+from script._board_mcus import board_mcus, nrf52_board_variants  # type: ignore[import-not-found]
 from script.sync_components import (  # type: ignore[import-not-found]
     _logger_interface_snapshot,
     _nrf52_board_bootloaders,
-    _nrf52_board_variants,
 )
 
 from .conftest import catalog_releases_ahead as _catalog_releases_ahead
@@ -88,12 +87,12 @@ def test_index_within_installed_esphome() -> None:
         (set(caps.esp32_board_variants), set(ESP32_BOARDS)),
         # ``.items()``: a board both sides list is the same bootloader on both.
         (set(caps.nrf52_board_bootloaders.items()), set(_nrf52_board_bootloaders().items())),
-        (set(caps.nrf52_board_variants.items()), set(_nrf52_board_variants().items())),
+        (set(caps.nrf52_board_variants.items()), set(nrf52_board_variants().items())),
     ]
     installed_mcus = board_mcus()
-    assert set(caps.board_mcus) == set(installed_mcus)
-    for platform, installed_boards in installed_mcus.items():
-        indexed_boards = caps.board_mcus[platform]
+    pairs.append((set(caps.board_mcus), set(installed_mcus)))
+    for platform in set(caps.board_mcus) & set(installed_mcus):
+        indexed_boards, installed_boards = caps.board_mcus[platform], installed_mcus[platform]
         pairs.append((set(indexed_boards), set(installed_boards)))
         # A board both sides list is the same chip on both.
         shared = set(indexed_boards) & set(installed_boards)
@@ -136,24 +135,52 @@ def test_logger_interface_snapshot_within_installed_esphome() -> None:
 
 def test_nrf52_board_variants_cover_alias_targets() -> None:
     """A board's full Zephyr name resolves like its short alias."""
-    variants = _nrf52_board_variants()
+    variants = nrf52_board_variants()
     for alias, target in getattr(nrf52_boards, "BOARD_ALIASES", {}).items():
         assert variants[target] == variants[alias]
+
+
+def test_nrf52_board_variants_follow_zephyr_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A board building on another Zephyr board takes that board's chip."""
+    table = {
+        "xiao_nrf54lm20a": {"board": "nrf54lm20dk/nrf54lm20a/cpuapp"},
+        "xiao_ble": {},
+    }
+    monkeypatch.setattr(nrf52_boards, "BOARDS_ZEPHYR", table)
+    monkeypatch.setattr(nrf52_boards, "BOARD_ALIASES", {}, raising=False)
+    monkeypatch.setattr(
+        nrf52_component,
+        "_board_variant",
+        lambda board: "NRF54LM20" if "nrf54lm20a" in board else "NRF52840",
+        raising=False,
+    )
+    assert nrf52_board_variants() == {"xiao_ble": "NRF52840", "xiao_nrf54lm20a": "NRF54LM20"}
+
+
+def test_board_mcus_split_nrf52_once_esphome_names_its_chips(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The nRF52 boards join the split table, keyed by the chip's catalog token."""
+    variants = {"xiao_nrf54lm20a": "NRF54LM20"}
+    monkeypatch.setattr(_board_mcus, "nrf52_board_variants", lambda: variants)
+    assert board_mcus()["nrf52"] == {"xiao_nrf54lm20a": "nrf54lm20"}
+    monkeypatch.setattr(_board_mcus, "nrf52_board_variants", dict)
+    assert "nrf52" not in board_mcus()
 
 
 def test_nrf52_board_variants_fail_without_board_rule(monkeypatch: pytest.MonkeyPatch) -> None:
     """Losing the board rule while ESPHome names the chips fails the sync."""
     monkeypatch.delattr(nrf52_component, "_board_variant", raising=False)
-    monkeypatch.setattr(sync_components, "_nrf52_variants", lambda: {"NRF54L15"})
+    monkeypatch.setattr(_board_mcus, "nrf52_variants", lambda: {"NRF54L15"})
     with pytest.raises(RuntimeError, match="_board_variant"):
-        _nrf52_board_variants()
+        nrf52_board_variants()
 
 
 def test_logger_snapshot_keys_nrf52_variant_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     """An nRF52 per-chip default is keyed by the chip, like an esp32 variant."""
     raw = {("hardware_uart",): {"nrf52": "USB_CDC", "nrf52_54l15": "UART0"}}
     monkeypatch.setattr(sync_components, "_collect_platform_defaults", lambda _component: raw)
-    monkeypatch.setattr(sync_components, "_nrf52_variants", lambda: {"NRF54L15"})
+    monkeypatch.setattr(sync_components, "nrf52_variants", lambda: {"NRF54L15"})
     defaults, _values = _logger_interface_snapshot()
     assert defaults == {"nrf52": "USB_CDC", "nrf54l15": "UART0"}
 
