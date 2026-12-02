@@ -146,9 +146,10 @@ jobs:
       - name: Skip our own regen commit
         id: loop
         if: steps.inspect.outputs.skip != 'true'
-        # The paths filter sees the whole PR diff, so the bot's own push
-        # retriggers this workflow; the marker check stops the loop one
-        # run early (deterministic no-diff convergence is the backstop).
+        # The bot's own push rings the PR event doorbell again and the PR
+        # diff still holds the manifest, so this workflow reruns; the marker
+        # check stops the loop one run early (deterministic no-diff
+        # convergence is the backstop).
         run: |
           case "$(git -C pr log -1 --format=%s)" in
             *"[board-catalog-regen]"*)
