@@ -36,7 +36,10 @@ import pytest
 import esphome_device_builder.controllers.devices.add_component as add_component_mod
 import esphome_device_builder.helpers.device_yaml._resolve as resolve_mod
 from esphome_device_builder.controllers._device_scanner import ScanChange
-from esphome_device_builder.controllers.devices.add_component import _entry_gate_active
+from esphome_device_builder.controllers.devices.add_component import (
+    _entry_gate_active,
+    _require_present_fields,
+)
 from esphome_device_builder.helpers.api import CommandError
 from esphome_device_builder.helpers.build_size import BuildDirSignal, BuildSizeRefreshResult
 from esphome_device_builder.helpers.device_yaml._parsing import (
@@ -610,6 +613,20 @@ async def test_add_component_missing_required_field_raises(
             fields={"name": "Bedroom Temp"},
         )
     assert exc.value.code is ErrorCode.INVALID_ARGS
+
+
+def test_require_present_fields_skips_action_lists() -> None:
+    """A missing required action list doesn't refuse the add; other required fields still do."""
+    component = MagicMock()
+    component.config_entries = [
+        ConfigEntry(key="sensor", type=ConfigEntryType.STRING, label="Sensor", required=True),
+        ConfigEntry(
+            key="idle_action", type=ConfigEntryType.TRIGGER, label="Idle Action", required=True
+        ),
+    ]
+    _require_present_fields(component, {"sensor": "room_temp"})
+    with pytest.raises(CommandError, match="Missing required field: Sensor"):
+        _require_present_fields(component, {})
 
 
 @pytest.mark.parametrize(
