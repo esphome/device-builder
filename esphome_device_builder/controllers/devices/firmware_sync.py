@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from esphome.storage_json import StorageJSON
@@ -59,15 +58,19 @@ def on_job_completed(controller: DevicesController, event: Event[JobLifecycleDat
         # board_id live in the sidecar) so the scan rebuilds it
         # under the new name instead of starting fresh and dropping
         # the user's labels.
-        new_name = job.new_name
+        new_name = job.new_name.removesuffix(".yaml").removesuffix(".yml")
         old_configuration = job.configuration
         if new_name and old_configuration:
-            # ``new_name`` is a bare stem today; strip a stray
-            # extension defensively so the key can't become
-            # ``livingroom.yaml.yaml`` and target the wrong entry.
-            new_configuration = f"{Path(new_name).stem}.yaml"
+            new_configuration = f"{new_name}.yaml"
             controller._db.create_background_task(
-                migrate_metadata_then_scan(controller, old_configuration, new_configuration)
+                migrate_metadata_then_scan(
+                    controller,
+                    old_configuration,
+                    new_configuration,
+                    new_esphome_name=new_name,
+                    new_friendly_name=job.new_friendly_name,
+                    repository_migrated=job.repository_migrated,
+                )
             )
         else:
             controller._db.create_background_task(controller._scanner.scan())
@@ -238,11 +241,32 @@ def schedule_version_reprobe(controller: DevicesController, configuration: str) 
 
 
 async def migrate_metadata_then_scan(
-    controller: DevicesController, old_configuration: str, new_configuration: str
+    controller: DevicesController,
+    old_configuration: str,
+    new_configuration: str,
+    *,
+    new_esphome_name: str | None = None,
+    new_friendly_name: str | None = None,
+    repository_migrated: bool = False,
 ) -> None:
     """Move the renamed device's metadata before the scan rebuilds it."""
     # The tail flashed the new name; a completed RENAME reaches no other clear.
     controller._clear_deployed_name(old_configuration)
+    repository = controller._db.firmware_repository
+    if repository is not None and not repository_migrated:
+        try:
+            await repository.rename_configuration(
+                old_configuration,
+                new_configuration,
+                new_esphome_name=new_esphome_name,
+                new_friendly_name=new_friendly_name,
+            )
+        except Exception:
+            _LOGGER.exception(
+                "Failed to rename firmware repository entries from %s to %s",
+                old_configuration,
+                new_configuration,
+            )
     await migrate_metadata(controller, old_configuration, new_configuration)
     await rescan_renamed(controller, new_configuration)
 

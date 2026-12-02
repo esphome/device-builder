@@ -25,7 +25,9 @@ import pytest
 
 from esphome_device_builder.api.ws import close_active_websockets
 from esphome_device_builder.controllers.components import ComponentCatalog
+from esphome_device_builder.controllers.firmware_repository import FirmwareRepositoryController
 from esphome_device_builder.device_builder import DeviceBuilder
+from esphome_device_builder.helpers.api import collect_api_commands
 from esphome_device_builder.helpers.orphan_reaper import OrphanReaperLoop
 
 from .conftest import MakeSettingsFactory
@@ -53,6 +55,7 @@ def test_init_leaves_controllers_unset(make_settings: MakeSettingsFactory) -> No
     assert db.devices is None
     assert db.automations is None
     assert db.firmware is None
+    assert db.firmware_repository is None
     assert db.editor is None
     assert db.command_handlers == {}
     assert db.loop is None
@@ -137,9 +140,99 @@ async def test_start_initialises_all_controllers(
         assert db.devices is not None
         assert db.automations is not None
         assert db.firmware is not None
+        assert db.firmware_repository is not None
         assert db.editor is not None
     finally:
         await db.stop()
+
+
+async def test_firmware_repository_startup_hook_keeps_listener_running(
+    make_settings: MakeSettingsFactory,
+) -> None:
+    db = DeviceBuilder(make_settings(with_core_path=True))
+    db.config = MagicMock()
+    db.config.prefs.snapshot.return_value.firmware_repository_access_enabled = False
+    db.config.prefs.snapshot.return_value.firmware_repository_allow_unauthenticated = True
+    repository = MagicMock()
+    repository.start = AsyncMock()
+    repository.stop = AsyncMock()
+    db.firmware_repository = repository
+
+    await db._start_firmware_repository_site(MagicMock())
+
+    repository.start.assert_awaited_once_with(access_enabled=False, allow_unauthenticated=True)
+    repository.stop.assert_not_awaited()
+    db._executor.shutdown(wait=True)
+    db._executor = None
+
+
+@pytest.mark.parametrize("index_loaded", [False, True])
+async def test_firmware_repository_startup_failure_does_not_stop_dashboard(
+    make_settings: MakeSettingsFactory, index_loaded: bool
+) -> None:
+    db = DeviceBuilder(make_settings(with_core_path=True))
+    repository = FirmwareRepositoryController(db)
+    repository._index_loaded = index_loaded
+    repository.start = AsyncMock(side_effect=OSError("startup failed"))
+    db.firmware_repository = repository
+    db.command_handlers.update(collect_api_commands(repository))
+
+    try:
+        await db._start_firmware_repository_site(MagicMock())
+
+        assert (db.firmware_repository is repository) is index_loaded
+        assert ("firmware_repository/save" in db.command_handlers) is index_loaded
+    finally:
+        db._executor.shutdown(wait=True)
+        db._executor = None
+
+
+async def test_corrupt_firmware_repository_is_disabled_without_overwriting_index(
+    make_settings: MakeSettingsFactory,
+) -> None:
+    db = DeviceBuilder(make_settings(with_core_path=True))
+    repository = FirmwareRepositoryController(db)
+    repository.root.mkdir(parents=True, exist_ok=True)
+    index = repository.root / "repository.json"
+    index.write_text("{invalid", encoding="utf-8")
+    db.firmware_repository = repository
+    db.command_handlers.update(collect_api_commands(repository))
+
+    try:
+        await db._start_firmware_repository_site(MagicMock())
+
+        assert db.firmware_repository is None
+        assert "firmware_repository/save" not in db.command_handlers
+        assert index.read_text(encoding="utf-8") == "{invalid"
+    finally:
+        db._executor.shutdown(wait=True)
+        db._executor = None
+
+
+async def test_firmware_repository_bind_failure_keeps_repository_available(
+    make_settings: MakeSettingsFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = DeviceBuilder(make_settings(with_core_path=True))
+    db.config = MagicMock()
+    db.config.prefs.snapshot.return_value.firmware_repository_access_enabled = True
+    db.config.prefs.snapshot.return_value.firmware_repository_allow_unauthenticated = True
+    repository = FirmwareRepositoryController(db)
+    monkeypatch.setattr(
+        repository, "_start_public_listener", AsyncMock(side_effect=OSError("bind"))
+    )
+    db.firmware_repository = repository
+    db.command_handlers.update(collect_api_commands(repository))
+
+    try:
+        await db._start_firmware_repository_site(MagicMock())
+
+        assert db.firmware_repository is repository
+        assert repository._index_loaded
+        assert "firmware_repository/save" in db.command_handlers
+        assert repository._runner is None
+    finally:
+        db._executor.shutdown(wait=True)
+        db._executor = None
 
 
 async def test_start_registers_command_handlers_from_every_controller(
@@ -162,9 +255,16 @@ async def test_start_registers_command_handlers_from_every_controller(
         assert "boards/get_boards" in db.command_handlers  # BoardCatalog
         assert "components/get_components" in db.command_handlers  # ComponentCatalog
         assert "config/version" in db.command_handlers  # ConfigController
+        assert "config/list_firmware_repository_tokens" in db.command_handlers
+        assert "config/add_firmware_repository_token" in db.command_handlers
+        assert "config/delete_firmware_repository_token" in db.command_handlers
         assert "devices/list" in db.command_handlers  # DevicesController
         assert "firmware/compile" in db.command_handlers  # FirmwareController
         assert "firmware/analyze_memory" in db.command_handlers
+        assert "firmware_repository/list" in db.command_handlers
+        assert "firmware_repository/save" in db.command_handlers
+        assert "firmware_repository/publish" in db.command_handlers
+        assert "firmware_repository/delete" in db.command_handlers
         assert "editor/validate_yaml" in db.command_handlers  # EditorController
 
         # Built-in commands wired post-loop.

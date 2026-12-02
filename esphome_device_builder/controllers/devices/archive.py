@@ -194,6 +194,7 @@ async def delete_archived_single(controller: DevicesController, configuration: s
             # flush immediately; a quick restart after the delete
             # mustn't resurrect a stale entry.
             await controller._delete_device_metadata(configuration)
+            await _delete_repository_artifacts(controller, configuration)
 
 
 async def delete_single(controller: DevicesController, configuration: str) -> None:
@@ -217,10 +218,21 @@ async def delete_single(controller: DevicesController, configuration: str) -> No
     # ``_persist_yaml_mutation``).
     async with controller._yaml_write_lock(configuration):
         await run_in_executor(_delete_all)
+        await _delete_repository_artifacts(controller, configuration)
         await controller._delete_device_metadata(configuration)
         # Record the removal in git so the YAML stays restorable from
         # history even though its (regenerable) build artifacts are gone.
         await controller._commit_history(configuration, f"Delete {configuration}")
+
+
+async def _delete_repository_artifacts(controller: DevicesController, configuration: str) -> None:
+    repository = controller._db.firmware_repository
+    if repository is None:
+        return
+    try:
+        await repository.delete_configuration(configuration)
+    except Exception:
+        _LOGGER.exception("Failed to delete firmware repository artifacts for %s", configuration)
 
 
 async def run_bulk_per_device(

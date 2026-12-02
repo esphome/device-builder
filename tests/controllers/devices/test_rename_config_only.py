@@ -212,6 +212,8 @@ async def test_config_only_rename_migrates_sidecar_metadata(
 ) -> None:
     """Labels / comment follow the file to the new name."""
     controller = make_controller(tmp_path)
+    repository = AsyncMock()
+    controller._db.firmware_repository = repository
     (tmp_path / "kitchen.yaml").write_text(_YAML, encoding="utf-8")
     await controller._shared_sidecar.update("kitchen.yaml", labels=["a", "b"], comment="downstairs")
 
@@ -223,6 +225,12 @@ async def test_config_only_rename_migrates_sidecar_metadata(
     moved = await controller._shared_sidecar.get("livingroom.yaml")
     assert moved.get("labels") == ["a", "b"]
     assert moved.get("comment") == "downstairs"
+    repository.rename_configuration.assert_awaited_once_with(
+        "kitchen.yaml",
+        "livingroom.yaml",
+        new_esphome_name="livingroom",
+        new_friendly_name="Kitchen Light",
+    )
 
 
 async def test_config_only_rename_migrates_storage_json(

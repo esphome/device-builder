@@ -190,6 +190,7 @@ def firmware_controller_factory(
         db_attrs: dict[str, Any] = {
             "bus": bus,
             "devices": None,
+            "firmware_repository": None,
             "remote_build_offloader": None,
             "remote_build_receiver": None,
         }

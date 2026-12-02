@@ -204,6 +204,8 @@ class FirmwareJob(DashboardModel):
     # New device name for ``rename`` jobs. Plumbed through to the
     # ``esphome rename`` CLI. Empty for every other job type.
     new_name: str = ""
+    new_friendly_name: str | None = None
+    repository_migrated: bool = False
     # job_id of a prerequisite job that must complete successfully before
     # this one runs; empty for independent jobs. Set on the UPLOAD half of
     # an install chain (``depends_on`` the COMPILE job): the upload is held

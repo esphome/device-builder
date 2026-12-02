@@ -258,9 +258,11 @@ firmware/install {configuration} → QUEUED → RUNNING → output... → COMPLE
   dependent RENAME *tail*
   (`FirmwareJob.is_rename_tail`) that `esphome upload`s the **old** device
   address (resolved at enqueue: StorageJSON → scanner → mDNS default,
-  stamped into `port`) on the upload lane, then drops the old YAML +
-  StorageJSON. Any non-COMPLETED tail terminal reverts the chain — deletes
-  the new YAML — via `rename_flow.on_job_terminal`, hooked at all three
+  stamped into `port`) on the upload lane. After the compile succeeds and
+  before upload, existing firmware-repository records and files move to the
+  new device key; a failed or cancelled tail moves them back. On success, the old YAML +
+  StorageJSON are dropped. Any non-COMPLETED tail terminal reverts the chain
+  by deleting the new YAML via `rename_flow.on_job_terminal`, hooked at all three
   finalisation sites (`finalize_terminal`, the QUEUED-cancel branch,
   restore-with-lost-prerequisite). `FirmwareState.rename_fs_lock` orders a
   retry's supersede → write against the superseded chain's revert unlink;
@@ -269,7 +271,8 @@ firmware/install {configuration} → QUEUED → RUNNING → output... → COMPLE
   `esphome rename` CLI on the compile lane. The flash-free branches
   (`config_only` for an offline device, an in-place rename whose target
   filename is the device's own, and a hand-edited `esphome.name`) skip the
-  chain, so the firmware keeps broadcasting the pre-rename hostname; that
+  chain and migrate repository records while landing the YAML, so the
+  firmware keeps broadcasting the pre-rename hostname; that
   name is remembered as `deployed_name` (#2730), covered below with the rest
   of the live-state fields.
 - Plus a **remote build-server pool** — one more consumer (`run_dispatch_loop`)
