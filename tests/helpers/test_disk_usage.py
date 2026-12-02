@@ -29,6 +29,16 @@ def _write(path: Path, size: int) -> Path:
     return path
 
 
+def _bump_mtime(directory: Path) -> None:
+    """Move *directory*'s mtime forward a second.
+
+    Windows timestamp granularity can leave a directory's mtime unchanged after a
+    quick child create, which the toolchain size signature relies on seeing move.
+    """
+    st = directory.stat()
+    os.utime(directory, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+
+
 def _measure(
     config: Path,
     data: Path,
@@ -173,6 +183,7 @@ def test_toolchain_size_rewalked_when_a_nested_framework_lands(
     cache = ToolchainSizeCache()
     assert _measure(tmp_path / "config", tmp_path / "data", cache).toolchains_bytes == 300
     _write(cache_root / "idf" / "frameworks" / "5.5.1" / "idf.py", 500)
+    _bump_mtime(cache_root / "idf" / "frameworks")
     assert _measure(tmp_path / "config", tmp_path / "data", cache).toolchains_bytes == 800
 
 
