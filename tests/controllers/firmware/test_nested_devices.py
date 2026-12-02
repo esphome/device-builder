@@ -388,3 +388,56 @@ async def test_a_device_sharing_its_file_name_offers_no_firmware(
     assert exc_info.value.code is ErrorCode.INVALID_ARGS
     assert "same file name" in str(exc_info.value)
     assert controller.download_tokens._tokens == {}
+
+
+async def test_cleaning_a_spelling_of_a_nested_device_disarms_its_queued_update(
+    tmp_path: Path,
+    firmware_controller_factory: FirmwareControllerFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = firmware_controller_factory(with_queue=True)
+    _write(tmp_path, DESK)
+    cleared: list[str] = []
+    devices = StubDevices()
+    monkeypatch.setattr(devices, "clear_queued_update", cleared.append, raising=False)
+    controller._db.devices = devices  # type: ignore[attr-defined]
+
+    await controller.clean(configuration="./" + DESK)
+
+    assert cleared == [DESK]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda c, cfg: c.get_binaries(configuration=cfg), id="get_binaries"),
+        pytest.param(
+            lambda c, cfg: c.download_token(configuration=cfg, file="firmware.bin"),
+            id="download_token",
+        ),
+    ],
+)
+async def test_artifacts_resolve_through_the_canonical_configuration(
+    tmp_path: Path,
+    firmware_controller_factory: FirmwareControllerFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    call: Callable[[object, str], Awaitable[object]],
+) -> None:
+    controller = firmware_controller_factory()
+    _write(tmp_path, DESK)
+    resolved: list[str] = []
+
+    def _record(configuration: str) -> Path:
+        resolved.append(configuration)
+        return tmp_path / "missing.json"
+
+    monkeypatch.setattr(
+        "esphome_device_builder.controllers.firmware.download.resolve_storage_path", _record
+    )
+
+    try:
+        await call(controller, "x/../" + DESK)
+    except CommandError as err:
+        assert err.code is ErrorCode.NOT_FOUND
+
+    assert resolved == [DESK]
