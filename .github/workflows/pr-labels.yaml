@@ -37,6 +37,12 @@ jobs:
     if: >-
       github.event_name != 'workflow_run'
       || github.event.workflow_run.event == 'pull_request'
+    # One run at a time per PR branch, so a run that read an older body can't
+    # finish last. Every run re-reads the PR, so a dropped pending one is fine.
+    concurrency:
+      group: >-
+        pr-labels-${{ github.event.workflow_run.head_repository.id
+        }}-${{ github.event.workflow_run.head_branch || github.run_id }}
     permissions:
       pull-requests: write  # add and remove the type label
       statuses: write  # report the result on the PR's head commit
