@@ -23,6 +23,10 @@ async def clean(controller: FirmwareController, *, configuration: str) -> Firmwa
     stream, not the WS reply.
     """
     configuration = await controller._validate_configuration_boundary(configuration)
+    # Disarm a queued update — the wipe leaves nothing to flash, and a
+    # still-armed device would OTA-fail on every wake.
+    if controller._db.devices is not None:
+        controller._db.devices.clear_queued_update(configuration)
     local_job = controller._create_job(configuration, JobType.CLEAN)
     enqueued = await controller._enqueue(local_job)
     await _fan_out_clean_to_connected_peers(controller, configuration)

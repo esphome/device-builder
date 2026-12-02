@@ -710,9 +710,12 @@ async def test_clean_disarms_queued_update(
     """A wiped build tree can't flash; clean must clear the arm."""
     mock_device.runtime_state.queued_update = True
 
-    with patch(
-        "esphome_device_builder.controllers.firmware.controller.clean_mod.clean",
-        new_callable=AsyncMock,
+    with (
+        patch.object(firmware_controller, "_enqueue", new_callable=AsyncMock),
+        patch(
+            "esphome_device_builder.controllers.firmware.clean._fan_out_clean_to_connected_peers",
+            new_callable=AsyncMock,
+        ),
     ):
         await firmware_controller.clean(configuration="test_device.yaml")
 

@@ -256,10 +256,6 @@ class FirmwareController:  # noqa: PLR0904 (grandfathered; new public methods ne
 
     @api_command("firmware/clean")
     async def clean(self, *, configuration: str, **kwargs: Any) -> FirmwareJob:
-        # Disarm a queued update — the wipe leaves nothing to flash, and a
-        # still-armed device would OTA-fail on every wake.
-        if self._db.devices is not None:
-            self._db.devices.clear_queued_update(configuration)
         return await clean_mod.clean(self, configuration=configuration)
 
     @api_command("firmware/analyze_memory")
@@ -507,12 +503,10 @@ class FirmwareController:  # noqa: PLR0904 (grandfathered; new public methods ne
         # will save under (so the UI's "saved as …" matches the file), and so a
         # missing artifact fails here rather than on the download navigation.
         try:
-            reply = await run_in_executor(
-                download_mod.resolve_artifact_download, configuration, file
-            )
+            reply = await run_in_executor(download_mod.resolve_artifact_download, canonical, file)
         except (FileNotFoundError, ValueError) as err:
             raise CommandError(ErrorCode.NOT_FOUND, "Firmware artifact not found") from err
-        return {"token": self.download_tokens.create(configuration, file), **reply}
+        return {"token": self.download_tokens.create(canonical, file), **reply}
 
     # ------------------------------------------------------------------
     # Internals — queue processing
