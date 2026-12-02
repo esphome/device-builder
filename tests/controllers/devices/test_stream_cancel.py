@@ -7,6 +7,7 @@ import logging
 import os
 import signal
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -977,3 +978,44 @@ async def test_reap_is_bounded_when_the_kill_does_not_take(
     assert "child 4343 did not exit" in caplog.text
     assert not slot.locked()
     assert not any(ev == "result" for _, ev, _ in events)
+
+
+@pytest.mark.parametrize("command", ["stream_logs", "validate_config"])
+async def test_stop_stream_during_path_resolution_cancels_before_spawn(
+    tmp_path: Path, make_controller: MakeControllerFactory, command: str
+) -> None:
+    """A ``devices/stop_stream`` while ``rel_path`` runs in the executor stops the stream.
+
+    The task is registered across that preparatory await, so the stop finds it,
+    answers ``cancelled: True``, and the subprocess (and, for validate, its slot)
+    is never reached.
+    """
+    ctrl = make_controller(tmp_path, esphome_cmd=["esphome"])
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow_rel_path(configuration: str) -> Path:
+        entered.set()
+        release.wait(5)
+        return Path(configuration)
+
+    ctrl._db.settings.rel_path = slow_rel_path
+    spawned: list[list[str]] = []
+
+    async def fake_stream(cmd: list[str], _client: Any, _mid: str, **_kwargs: Any) -> None:
+        spawned.append(cmd)
+
+    ctrl._stream_subprocess = fake_stream  # type: ignore[method-assign]
+    client = _make_client()
+    task = asyncio.create_task(
+        getattr(ctrl, command)(configuration="kitchen.yaml", client=client, message_id="s-1")
+    )
+    try:
+        await asyncio.get_running_loop().run_in_executor(None, entered.wait, 5)
+        assert await ctrl.stop_stream(stream_id="s-1", client=client) == {"cancelled": True}
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    finally:
+        release.set()
+    assert spawned == []
+    assert client._stream_tasks == {}

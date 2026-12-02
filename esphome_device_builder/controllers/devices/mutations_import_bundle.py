@@ -23,6 +23,7 @@ from ...constants import SECRETS_FILENAME, is_secrets_file
 from ...helpers.api import CommandError
 from ...helpers.async_ import run_in_executor
 from ...helpers.bundle_limits import BUNDLE_MAX_TOTAL_BYTES
+from ...helpers.config_layout import refuse_nested_name_clash
 from ...helpers.device_yaml import configuration_stem, parse_platform_from_yaml
 from ...helpers.secrets_state import merge_secrets_file
 from ...helpers.uncancellable import run_to_completion
@@ -218,6 +219,7 @@ def _place_bundle(plan: _Plan, config_dir: Path, overwrite: list[str] | None) ->
     """Report the conflicts, or place the planned files into *config_dir* (blocking)."""
     overwrite_set = set(overwrite or [])
     config_filename = plan.configuration
+    refuse_nested_name_clash(config_dir, config_filename)
     main_existed = (config_dir / config_filename).exists()
     conflicts = sorted(
         rel for rel, _ in plan.placements if rel != SECRETS_FILENAME and (config_dir / rel).exists()

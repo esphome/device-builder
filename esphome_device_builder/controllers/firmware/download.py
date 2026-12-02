@@ -29,6 +29,7 @@ from ...helpers.paths import PathEscapeError, resolve_under_root
 from ...helpers.sibling_cli import helper_cli_cmd
 from ...helpers.storage_path import resolve_storage_path
 from ...models.boards import normalize_platform
+from .factories import refuse_shared_build_state
 
 if TYPE_CHECKING:
     from .controller import FirmwareController
@@ -109,14 +110,15 @@ async def get_binaries(controller: FirmwareController, *, configuration: str) ->
     # traversal-shaped *configuration* could still escape to an
     # attacker-controlled basename inside the storage tree, so the
     # validator below is the gate. Do not reorder.
-    await controller._validate_configuration_boundary(configuration)
+    canonical = await controller._validate_configuration_boundary(configuration)
+    refuse_shared_build_state(controller, canonical)
 
     def _get_types() -> list[dict]:
-        storage_path = resolve_storage_path(configuration)
+        storage_path = resolve_storage_path(canonical)
         storage = StorageJSON.load(storage_path)
         if storage is None:
             return []
-        return collect_download_entries(storage, storage_path, label=configuration)
+        return collect_download_entries(storage, storage_path, label=canonical)
 
     return await run_in_executor(_get_types)
 
@@ -339,8 +341,9 @@ async def http_download(request: web.Request) -> web.StreamResponse:
         raise web.HTTPNotFound
     configuration, file = resolved
     try:
-        await db.firmware._validate_configuration_boundary(configuration)
-        path, download_name = await run_in_executor(_resolve_artifact_path, configuration, file)
+        canonical = await db.firmware._validate_configuration_boundary(configuration)
+        refuse_shared_build_state(db.firmware, canonical)
+        path, download_name = await run_in_executor(_resolve_artifact_path, canonical, file)
     except (CommandError, FileNotFoundError, ValueError) as err:
         # Collapse "not built" / "missing" / "traversal" to a bare 404 for the
         # caller, but log so an operator debugging a failed download has a
