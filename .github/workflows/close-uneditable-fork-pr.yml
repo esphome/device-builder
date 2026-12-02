@@ -44,6 +44,7 @@ jobs:
             // Only PRs opened or reopened this recently, so a push to an
             // older PR never closes it.
             const since = Date.now() - 2 * 60 * 60 * 1000;
+            const MARKER = '<!-- close-uneditable-fork-pr -->';
 
             let candidates;
             if (context.eventName === 'workflow_dispatch') {
@@ -141,12 +142,21 @@ jobs:
                 `Closing this one — please open a fresh PR using the steps above. Sorry for the friction, and thanks again for contributing! :heart:`,
               );
 
-              await github.rest.issues.createComment({
+              // A run whose close failed may have commented already; don't repeat it.
+              const comments = await github.paginate(github.rest.issues.listComments, {
                 owner,
                 repo,
                 issue_number: prNumber,
-                body: lines.join('\n'),
+                per_page: 100,
               });
+              if (!comments.some((c) => c.body?.includes(MARKER))) {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: prNumber,
+                  body: [MARKER, ...lines].join('\n'),
+                });
+              }
 
               await github.rest.pulls.update({
                 owner,
