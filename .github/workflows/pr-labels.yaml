@@ -120,45 +120,57 @@ jobs:
                 error = 'Several "Types of changes" boxes are ticked '
                   + `(${ticked.join(', ')}); tick one.`;
               }
-              await github.rest.repos.createCommitStatus({
-                owner, repo, sha: pr.head.sha,
-                context: 'PR Labels',
-                state: error ? 'failure' : 'success',
-                description: (error || `Labelled ${ticked[0]}`).slice(0, 140),
-              });
+              const status = (state, description) =>
+                github.rest.repos.createCommitStatus({
+                  owner, repo, sha: pr.head.sha, context: 'PR Labels',
+                  state, description: description.slice(0, 140),
+                });
               if (error) {
+                await status('failure', error);
                 core.error(`#${issue_number}: ${error}`);
                 return false;
               }
 
               const desired = ticked[0];
               const current = pr.labels.map(l => l.name);
-
-              // Strip any stale labels from the known set so a
-              // contributor changing their mind in the description
-              // doesn't leave the previous label behind.
-              for (const name of current) {
-                if (known.includes(name) && name !== desired) {
-                  await github.rest.issues.removeLabel({
-                    owner, repo, issue_number, name,
-                  }).catch(() => {});
+              try {
+                // Strip any stale labels from the known set so a
+                // contributor changing their mind in the description
+                // doesn't leave the previous label behind.
+                for (const name of current) {
+                  if (known.includes(name) && name !== desired) {
+                    await github.rest.issues.removeLabel({
+                      owner, repo, issue_number, name,
+                    }).catch(e => {
+                      if (e.status !== 404) throw e;  // already gone
+                    });
+                  }
                 }
+                if (!current.includes(desired)) {
+                  await github.rest.issues.addLabels({
+                    owner, repo, issue_number, labels: [desired],
+                  });
+                }
+              } catch (e) {
+                await status(
+                  'error', `Could not apply ${desired}: ${e.message}`);
+                throw e;
               }
-              if (!current.includes(desired)) {
-                await github.rest.issues.addLabels({
-                  owner, repo, issue_number, labels: [desired],
-                });
-              }
+              await status('success', `Labelled ${desired}`);
               return true;
             }
 
+            // One PR's API error must not stop the others in a sweep.
             let ok = true;
             for (const number of await findPullRequests()) {
-              ok = (await apply(number)) && ok;
+              try {
+                ok = (await apply(number)) && ok;
+              } catch (e) {
+                core.error(`#${number}: ${e.message}`);
+                ok = false;
+              }
             }
             // The status reports it on the PR; a scheduled sweep stays green.
             if (!ok && context.eventName !== 'schedule') {
-              core.setFailed(
-                'A pull request has no single "Types of changes" box ticked.'
-              );
+              core.setFailed('A pull request could not be labelled.');
             }
