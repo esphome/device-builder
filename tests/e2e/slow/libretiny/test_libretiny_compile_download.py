@@ -61,7 +61,7 @@ async def test_libretiny_bk7231n_compile_download_round_trip(
     # The offloader's Download picker offers firmware.uf2 plus the public
     # Beken (.rbl) and cloudcutter (.ug.bin) images — not uf2 alone (#1102).
     firmware = paired_instances.offloader._db.firmware
-    firmware._validate_configuration_boundary = AsyncMock()
+    firmware._validate_configuration_boundary = AsyncMock(return_value=_CONFIGURATION_FILENAME)
     binaries = await get_binaries(firmware, configuration=_CONFIGURATION_FILENAME)
     offered = {entry["file"] for entry in binaries}
     assert "firmware.uf2" in offered

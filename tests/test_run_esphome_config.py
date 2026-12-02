@@ -18,6 +18,8 @@ import esphome_device_builder.helpers.device_yaml._resolve as resolve_mod
 from esphome_device_builder.helpers.device_yaml import run_esphome_config
 from esphome_device_builder.helpers.json import dumps_str
 
+from .conftest import wait_until
+
 
 def _fake_proc(stdout: bytes, stderr: bytes, returncode: int) -> MagicMock:
     proc = MagicMock()
@@ -165,13 +167,14 @@ async def test_caps_concurrent_subprocesses(monkeypatch: pytest.MonkeyPatch) -> 
     tasks = [
         asyncio.create_task(run_esphome_config(["esphome"], Path("x.yaml"))) for _ in range(cap + 3)
     ]
-    # Let the first batch acquire the gate and pile up against the cap.
-    for _ in range(100):
-        if peak >= cap:
-            break
-        await asyncio.sleep(0)
+    # Let the first batch acquire the gate and pile up against the cap. The
+    # spawn sits behind a thread-pool hop, so wait on the real condition under
+    # a time bound rather than counting loop iterations.
+    await wait_until(lambda: peak >= cap, 10, "subprocess cap to be reached", interval=0.001)
+    # Give the queued tasks a fair chance to wrongly start before checking.
+    await asyncio.sleep(0.1)
 
-    assert peak == cap  # the cap was reached...
+    assert peak == cap  # the cap was reached and not exceeded while queued
     gate.set()
     results = await asyncio.gather(*tasks)
 

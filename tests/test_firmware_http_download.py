@@ -18,6 +18,7 @@ unbuilt device all ``404``.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from aiohttp import web
@@ -27,9 +28,11 @@ from esphome_device_builder.controllers.firmware.download import (
     http_download,
 )
 from esphome_device_builder.helpers.auth import auth_middleware
+from esphome_device_builder.models import Device
 from tests._storage_fixtures import write_storage_json
 
 from .conftest import StubAuth
+from .controllers.firmware.conftest import StubDevices
 
 
 class _StubSettings:
@@ -43,11 +46,14 @@ class _StubSettings:
 class _StubFirmware:
     def __init__(self, *, token_ttl: float = 60.0) -> None:
         self.download_tokens = DownloadTokens(ttl_seconds=token_ttl)
+        # The device catalog the shared-name guard reads; ``None`` until a test seeds one.
+        self._db = SimpleNamespace(devices=None)
 
     # The WS download_token command's boundary gate is covered in
-    # test_download_token.py; here it's a no-op so the route test can focus on
-    # token validation + file resolution + serving.
-    async def _validate_configuration_boundary(self, configuration: str) -> None: ...
+    # test_download_token.py; here it passes the configuration through as canonical
+    # so the route test can focus on token validation + file resolution + serving.
+    async def _validate_configuration_boundary(self, configuration: str) -> str:
+        return configuration
 
 
 class _StubDeviceBuilder:
@@ -206,3 +212,28 @@ def test_download_tokens_purge_drops_expired_on_create() -> None:
     # the store doesn't grow unbounded.
     tokens.create("kitchen.yaml", "firmware.bin")
     assert len(tokens._tokens) == 1
+
+
+async def test_a_device_sharing_its_file_name_is_404(
+    aiohttp_client: Any, tmp_path: Path, monkeypatch: Any
+) -> None:
+    """A token minted before the name clash can't stream the twin's basename-keyed build."""
+    _seed_build(tmp_path, monkeypatch)
+    db = _StubDeviceBuilder()
+    db.firmware._db.devices = StubDevices(
+        [
+            Device(
+                name="kitchen",
+                friendly_name="kitchen",
+                configuration="devices/b/kitchen.yaml",
+                load_error="Another device file has the same file name (kitchen.yaml)",
+                name_shared_with=("kitchen.yaml",),
+            )
+        ]
+    )
+    token = db.firmware.download_tokens.create("kitchen.yaml", "firmware.elf")
+    client = await aiohttp_client(_make_app(db))
+
+    resp = await client.get("/api/firmware/download", params={"token": token})
+
+    assert resp.status == 404

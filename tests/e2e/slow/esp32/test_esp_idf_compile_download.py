@@ -68,7 +68,7 @@ async def test_esp_idf_compile_download_round_trip(
     # BUILD_FILES lists the native-IDF ELF path, and only after the tarball
     # stops requiring platformio.ini / idedata.json (#1102).
     firmware = paired_instances.offloader._db.firmware
-    firmware._validate_configuration_boundary = AsyncMock()
+    firmware._validate_configuration_boundary = AsyncMock(return_value=_CONFIGURATION_FILENAME)
     binaries = await get_binaries(firmware, configuration=_CONFIGURATION_FILENAME)
     offered = {entry["file"] for entry in binaries}
     assert offered == expected

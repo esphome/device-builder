@@ -818,7 +818,7 @@ async def test_coordinator_warns_when_secrets_unparseable_by_both_loaders(
     with caplog.at_level("WARNING"):
         await coord.reconcile()
     assert coord.active_brokers == 0
-    assert "Could not read secrets.yaml" in caplog.text
+    assert f"Could not read {tmp_path / 'secrets.yaml'} (" in caplog.text
 
 
 async def test_coordinator_empty_secrets_yaml_does_not_warn(
