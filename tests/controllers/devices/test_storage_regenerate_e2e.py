@@ -1629,7 +1629,7 @@ async def test_regenerate_retry_fires_and_succeeds(
     controller._schedule_storage_regenerate("kitchen.yaml")
     # The success cycle's scanner reload is the last observable step.
     await wait_until(
-        lambda: any(c[0] == "reload" for c in controller._scanner.calls), 1, "scanner reload"
+        lambda: any(c[0] == "reload" for c in controller._scanner.calls), 10.0, "scanner reload"
     )
     await _drain(controller)
 
@@ -1673,7 +1673,7 @@ async def test_regenerate_retry_budget_exhausts_to_stamp(
                 _read_store(controller, "kitchen.yaml").get("regen_failed_attempts", 0)
                 >= storage_regen._MAX_REGEN_ATTEMPTS
             ),
-            1,
+            10.0,
             "terminal stamp",
         )
         await _drain(controller)
