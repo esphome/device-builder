@@ -640,14 +640,16 @@ def _load_secrets(secrets_path: Path) -> dict[str, Any]:
     try:
         data = load_yaml_fast_then_esphome(secrets_path)
     except (EsphomeError, yaml.YAMLError, OSError, UnicodeDecodeError) as err:
-        _LOGGER.warning("Could not read secrets.yaml (%s) — MQTT broker secrets unavailable", err)
+        _LOGGER.warning(
+            "Could not read %s (%s) — MQTT broker secrets unavailable", secrets_path, err
+        )
         return {}
     # An empty or comment-only secrets.yaml parses to None; that is a
     # legitimate file, not a failure, so degrade silently.
     if data is None:
         return {}
     if not isinstance(data, dict):
-        _LOGGER.warning("secrets.yaml is not a mapping — MQTT broker secrets unavailable")
+        _LOGGER.warning("%s is not a mapping — MQTT broker secrets unavailable", secrets_path)
         return {}
     return data
 
