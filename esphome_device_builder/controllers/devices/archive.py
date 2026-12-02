@@ -188,18 +188,21 @@ async def delete_archived_single(controller: DevicesController, configuration: s
         active_path = settings.rel_path(configuration)
         require_file_exists(archive_path, configuration, archived=True)
         archive_path.unlink()
-        if active_path.exists() or name_shared_by_another_device(config_dir, configuration):
+        if active_path.exists():
             # An active config with the same filename owns the
-            # sidecars now; leave them alone.
+            # sidecars and metadata now; leave them alone.
             return False
-        unlink_storage_sidecar(configuration)
-        unlink_validated_cache(configuration)
+        # A device file elsewhere with this name owns the file-name keyed sidecars,
+        # but not the path-keyed metadata.
+        if not name_shared_by_another_device(config_dir, configuration):
+            unlink_storage_sidecar(configuration)
+            unlink_validated_cache(configuration)
         return True
 
     async with _archive_locks(controller, configuration):
         with _translate_archive_fs_errors(configuration, archived=True):
-            sidecars_purged = await run_in_executor(_delete_all)
-        if sidecars_purged:
+            purge_metadata = await run_in_executor(_delete_all)
+        if purge_metadata:
             # Drop the per-device metadata entry (both the store +
             # shared identity sidecar) on the event loop side and
             # flush immediately; a quick restart after the delete

@@ -380,10 +380,13 @@ async def test_archiving_a_device_whose_name_a_nested_one_shares(
 
     # The twin's own regenerated state, from after the archive, is left to it.
     regenerated = await asyncio.to_thread(_sidecar, "kitchen.yaml")
+    devices._metadata_store.set_field("kitchen.yaml", "labels", ["archived"])
     await devices.delete_archived(configuration="kitchen.yaml")
 
     assert not (tmp_path / "archive" / "kitchen.yaml").exists()
     assert regenerated.is_file()
+    # The archived device's path-keyed metadata goes; the twin's is under its own path.
+    assert devices._metadata_store.get("kitchen.yaml") == {}
 
 
 @pytest.mark.parametrize("shared", [False, True])
