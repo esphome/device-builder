@@ -40,7 +40,10 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const baseRepo = `${owner}/${repo}`;
-            const defaultBranch = context.payload.repository.default_branch;
+            // Fall back to the API in case a scheduled run's payload has no repository.
+            const defaultBranch =
+              context.payload.repository?.default_branch ??
+              (await github.rest.repos.get({ owner, repo })).data.default_branch;
             // Only PRs opened or reopened this recently, so a push to an
             // older PR never closes it.
             const since = Date.now() - 2 * 60 * 60 * 1000;
