@@ -11,12 +11,13 @@ from typing import TYPE_CHECKING
 from esphome.core import CORE
 from esphome.storage_json import StorageJSON
 
+from ...helpers.api import CommandError
 from ...helpers.async_ import run_in_executor
 from ...helpers.remote_build_layout import parse_from_configuration as parse_remote_build_path
 from ...helpers.sibling_cli import find_esptool_cmd
 from ...helpers.storage_path import resolve_storage_path
 from ...helpers.version_compat import release_line_at_least
-from ...models import OTA_PORT, FirmwareJob, JobType
+from ...models import OTA_PORT, ErrorCode, FirmwareJob, JobType
 from . import lifecycle
 from .constants import (
     _OTA_ADDRESS_CACHE_JOB_TYPES,
@@ -32,6 +33,19 @@ _LOGGER = logging.getLogger(__name__)
 
 # ``esphome compile --skip-bootloader`` first shipped in this release line.
 _SKIP_BOOTLOADER_RELEASE = (2026, 10)
+
+
+# ``esphome prune`` first shipped in this release line.
+_PRUNE_RELEASE = (2026, 12)
+
+
+def require_prune_support() -> None:
+    """Raise ``PRECONDITION_FAILED`` when the installed esphome has no ``prune`` command."""
+    if not release_line_at_least(_installed_esphome_version, _PRUNE_RELEASE):
+        raise CommandError(
+            ErrorCode.PRECONDITION_FAILED,
+            f"esphome {_installed_esphome_version} has no prune command",
+        )
 
 
 def effective_skip_bootloader(job: FirmwareJob) -> bool:
@@ -84,6 +98,7 @@ def build_command(
         # the config_dir at the call site — same shape as the legacy
         # dashboard's ``EsphomeCleanAllHandler``.
         JobType.RESET_BUILD_ENV: "clean-all",
+        JobType.PRUNE_BUILD_ENV: "prune",
     }
     # cache_args go before the subcommand — esphome's argparse
     # parses them on the top-level parser, not the per-subcommand
@@ -96,8 +111,10 @@ def build_command(
         "--dashboard",
         *(cache_args or []),
         cmd_map[job_type],
-        config_path,
     ]
+    if job_type != JobType.PRUNE_BUILD_ENV:
+        # ``prune`` works on the shared installs and takes no configuration.
+        cmd.append(config_path)
     if job_type == JobType.INSTALL:
         # Without --no-logs the CLI tails logs forever after the
         # upload, never returning — the job would never complete.
