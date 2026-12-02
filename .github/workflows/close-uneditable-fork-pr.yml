@@ -110,9 +110,9 @@ jobs:
                 lines.push(
                   `Unfortunately maintainers can't push to this PR's branch (\`${headRepo}:${pr.head.ref}\`), so we can't apply small fixes like a rebase or a test tweak ourselves — every change has to bounce back to you, or we end up opening a duplicate PR.`,
                   ``,
-                  `This happens when **Allow edits by maintainers** is off. Either it was unchecked when the PR was created (GitHub doesn't let you toggle it afterward), or the fork is owned by an **organization** — GitHub never permits maintainer pushes to org-owned fork branches.`,
+                  `This happens when **Allow edits by maintainers** is off, or when the fork is owned by an **organization** — GitHub never permits maintainer pushes to org-owned fork branches.`,
                   ``,
-                  `Reopening this PR won't help — the setting is fixed at creation. Please open a **new** PR from a **personal** fork with **Allow edits by maintainers** checked.`,
+                  `Please open a **new** PR from a **personal** fork with **Allow edits by maintainers** checked.`,
                   ``,
                 );
               }
