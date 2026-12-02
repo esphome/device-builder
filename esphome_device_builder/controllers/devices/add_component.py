@@ -26,7 +26,7 @@ from ...helpers.yaml import (
     fallback_ap_ssid,
     merge_component_yaml,
 )
-from ...models import AddComponentResponse, ErrorCode
+from ...models import AddComponentResponse, ConfigEntryType, ErrorCode
 from ...models.boards import normalize_platform
 from .helpers import (
     _apply_featured_presets,
@@ -192,9 +192,18 @@ async def _apply_wifi_recovery_defaults(
 
 
 def _require_present_fields(component: ComponentCatalogEntry, fields: dict[str, Any]) -> None:
-    """Raise ``INVALID_ARGS`` for a required field whose variant gate is active but absent."""
+    """
+    Raise ``INVALID_ARGS`` for a required field whose variant gate is active but absent.
+
+    Action lists are exempt: the editor fills them after the add.
+    """
     for entry in component.config_entries:
-        if entry.required and _entry_gate_active(entry, fields) and entry.key not in fields:
+        if (
+            entry.required
+            and entry.type is not ConfigEntryType.TRIGGER
+            and _entry_gate_active(entry, fields)
+            and entry.key not in fields
+        ):
             msg = f"Missing required field: {entry.label or entry.key}"
             raise CommandError(ErrorCode.INVALID_ARGS, msg)
 
