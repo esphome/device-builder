@@ -41,7 +41,9 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: regen-board-catalog-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  # Per commit: a late doorbell for an older commit must not cancel the
+  # current head's run (it skips itself once its SHA no longer matches).
+  group: regen-board-catalog-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 
 jobs:
@@ -49,7 +51,10 @@ jobs:
     name: Regenerate
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    if: github.event.workflow_run.event == 'pull_request'
+    # A failed or cancelled doorbell (an unapproved fork run) is not a go-ahead.
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Inspect PR files
         id: inspect
@@ -69,7 +74,10 @@ jobs:
               head: `${run.head_repository.owner.login}:${run.head_branch}`,
             });
             // A head that moved on gets its own doorbell run.
-            const pr = prs.find(p => p.head.sha === run.head_sha && p.base.ref === 'main');
+            const pr = prs.find(p =>
+              p.head.repo?.id === run.head_repository.id
+              && p.head.sha === run.head_sha
+              && p.base.ref === 'main');
             if (!pr) return skip('no open PR against main at this head commit.');
             // Bot PRs (catalog syncs, dependabot) already carry their regen or
             // never touch manifests.
