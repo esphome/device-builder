@@ -57,6 +57,9 @@ class JobType(StrEnum):
     # ``platformio_cache/`` — forces the next compile to re-download
     # toolchains and re-fetch external components from scratch.
     RESET_BUILD_ENV = "reset_build_env"
+    # ``esphome prune``: removes the SDK, toolchain and platform versions
+    # the installed esphome no longer builds with by default.
+    PRUNE_BUILD_ENV = "prune_build_env"
     # The flash-and-swap tail of a rename chain (``depends_on`` a
     # COMPILE of the renamed YAML): OTA-uploads the new firmware to
     # the old device address, then drops the old YAML. A persisted

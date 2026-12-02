@@ -461,8 +461,8 @@ def _backfill_mcu(boards: list[BoardCatalogEntry]) -> None:
     """
     Set each board's chip series (``mcu``) on the platforms that lump several.
 
-    rp2 is both the rp2040 and the rp2350, and bk72xx/rtl87xx/ln882x each
-    cover several chips; ``mcu`` is the picker's per-chip discriminator
+    rp2 is both the rp2040 and the rp2350, and bk72xx/rtl87xx/ln882x/nrf52
+    each cover several chips; ``mcu`` is the picker's per-chip discriminator
     (BK7231N/T/Q fold to ``bk7231``). Covers curated and generated boards; a
     backfill so the manifest-only drift test applies it the same way.
     """

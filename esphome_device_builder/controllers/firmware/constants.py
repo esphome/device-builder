@@ -206,7 +206,7 @@ _COMPILE_END_PATTERN: re.Pattern[str] = re.compile(
 #     terminal job's output lives in a sidecar (RAM/metadata hold only
 #     a small record), so the cap is a high safety ceiling for large
 #     fleets, not the normal limiter — it must clear a full batch.
-#   - "Aux" = CLEAN / RESET_BUILD_ENV: kept in a separate small pool
+#   - "Aux" = CLEAN / RESET_BUILD_ENV / PRUNE_BUILD_ENV: kept in a separate small pool
 #     so they don't crowd out the device history.
 #   - "Ephemeral" = ANALYZE_MEMORY: never written to the jobs file,
 #     dropped from RAM once terminal.

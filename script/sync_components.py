@@ -118,7 +118,7 @@ _USER_AGENT = "esphome-device-builder-backend (https://github.com/esphome/device
 # ``controllers/components.py`` for the rationale (issue #325).
 sys.path.insert(0, str(_REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _board_mcus import board_mcus  # noqa: E402
+from _board_mcus import board_mcus, nrf52_board_variants, nrf52_variants  # noqa: E402
 from _catalog_split import (  # noqa: E402
     emit_body_with_roundtrip,
     prepare_next_bodies_dir,
@@ -4605,7 +4605,7 @@ def _emit_platform_capabilities_index() -> None:
         "board_mcus": board_mcus(),
         # And an nRF52's bootloader, when its YAML names only the board.
         "nrf52_board_bootloaders": _nrf52_board_bootloaders(),
-        "nrf52_board_variants": _nrf52_board_variants(),
+        "nrf52_board_variants": nrf52_board_variants(),
         "libretiny_families": list(_libretiny_families()),
         "logger_interface_defaults": logger_defaults,
         "logger_interface_values": logger_values,
@@ -4631,30 +4631,6 @@ def _nrf52_board_bootloaders() -> dict[str, str]:
         for board, info in sorted(BOARDS_ZEPHYR.items())
         if info.get(KEY_BOOTLOADER)
     }
-
-
-def _nrf52_variants() -> set[str]:
-    """Return the nRF52 chips ESPHome knows (``NRF54L15``); empty before it named them."""
-    from esphome.components.nrf52 import const
-
-    return set(getattr(const, "VARIANT_PORT_PINS", {}))
-
-
-def _nrf52_board_variants() -> dict[str, str]:
-    """``{board: variant}`` for the nRF52 boards ESPHome names, by its own board rule."""
-    from esphome.components import nrf52
-    from esphome.components.nrf52 import boards
-
-    board_variant = getattr(nrf52, "_board_variant", None)
-    if board_variant is None:
-        if _nrf52_variants():
-            raise RuntimeError(
-                "esphome names nRF52 chips but has no nrf52._board_variant to map boards"
-            )
-        return {}
-    aliases = getattr(boards, "BOARD_ALIASES", {})
-    names = {*boards.BOARDS_ZEPHYR, *aliases, *aliases.values()}
-    return {board: board_variant(board) for board in sorted(names)}
 
 
 def _logger_default_key(key: str) -> str:
@@ -4686,7 +4662,7 @@ def _logger_interface_snapshot() -> tuple[dict[str, str], list[str]]:
     known_keys = (
         {p.value for p in Platform}
         | {normalize_chip_variant(v) for v in VARIANTS}
-        | {normalize_chip_variant(v) for v in _nrf52_variants()}
+        | {normalize_chip_variant(v) for v in nrf52_variants()}
     )
     defaults: dict[str, str] = {}
     for key, value in sorted(raw.items()):

@@ -385,9 +385,10 @@ class Device(DashboardModel):
     logger_interface: str | None = None
     # Chip series on the platforms that lump several chips under one key
     # (``rp2040`` / ``rp2350`` on rp2, ``rtl8710b`` / ``rtl8720c`` on rtl87xx,
-    # the bk72xx and ln882x chips). The frontend offers a browser flasher
-    # only for a chip it can write. ``None`` ⇒ the platform needs no split
-    # (esp32, esp8266, nrf52) or the YAML does not name the chip.
+    # the bk72xx and ln882x chips, ``nrf54lm20`` / ``nrf52840`` on nrf52). The
+    # frontend offers a browser flasher only for a chip it can write. ``None``
+    # ⇒ the platform needs no split (esp32, esp8266) or the YAML does not name
+    # the chip.
     mcu: str | None = None
     # nrf52 only: ESPHome's ``nrf52: bootloader:``, else the board's default,
     # else ``mcuboot``; picks the frontend's browser DFU flasher. ``None`` ⇒

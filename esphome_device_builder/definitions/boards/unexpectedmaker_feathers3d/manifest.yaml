@@ -131,5 +131,5 @@ source:
   type: esphome-devices
   remote_id: UnexpectedMaker-FeatherS3D
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/UnexpectedMaker-FeatherS3D/index.md
-  upstream_revision: bf399851c611c1d7cd2c2cb6f33e13c324ad5a5a
+  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
   content_hash: 97df3f4c8bbc734c8049403f0ae641f89475ad42b08b8deaff7253f62e0e1460
