@@ -153,7 +153,14 @@ async def _import(
                     )
                 return outcome
         finally:
-            await run_in_executor(partial(shutil.rmtree, tmp_path, ignore_errors=True))
+            await run_in_executor(_remove_staging, tmp_path)
+
+
+def _remove_staging(tmp_path: Path) -> None:
+    """Delete the staging tree, logging what it could not remove (blocking)."""
+    shutil.rmtree(tmp_path, ignore_errors=True)
+    if tmp_path.exists():
+        _LOGGER.warning("Could not fully remove bundle staging dir %s", tmp_path)
 
 
 def _plan_bundle(bundle_bytes: bytes | bytearray, tmp_path: Path) -> _Plan:

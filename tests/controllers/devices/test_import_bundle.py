@@ -475,3 +475,28 @@ async def test_import_bundle_substitution_friendly_name(
 
     assert result.status == "imported"
     assert (tmp_path / "kitchen.yaml").read_text("utf-8") == main
+
+
+def test_remove_staging_logs_a_tree_it_could_not_remove(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(mutations_import_bundle.shutil, "rmtree", lambda *_a, **_k: None)
+
+    with caplog.at_level("WARNING"):
+        mutations_import_bundle._remove_staging(tmp_path)
+
+    assert "Could not fully remove bundle staging dir" in caplog.text
+
+
+def test_remove_staging_deletes_the_tree_quietly(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    staging = tmp_path / "esphb-import-x"
+    (staging / "sub").mkdir(parents=True)
+    (staging / "sub" / "a.yaml").write_text("x")
+
+    with caplog.at_level("WARNING"):
+        mutations_import_bundle._remove_staging(staging)
+
+    assert not staging.exists()
+    assert not caplog.text

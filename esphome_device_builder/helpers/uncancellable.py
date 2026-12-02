@@ -53,7 +53,10 @@ async def quiesce_uncancellable(timeout: float) -> None:
     loop = get_running_loop()
     deadline = _QUIESCED.setdefault(loop, loop.time() + timeout)
     if pending := {t for t in _UNCANCELLABLE if t.get_loop() is loop and not t.done()}:
-        await wait(pending, timeout=max(0.0, deadline - loop.time()))
+        _, unfinished = await wait(pending, timeout=max(0.0, deadline - loop.time()))
+        if unfinished:
+            names = ", ".join(sorted(t.get_name() for t in unfinished))
+            _LOGGER.warning("Stopped waiting for unfinished writes at shutdown: %s", names)
 
 
 def resume_uncancellable() -> None:

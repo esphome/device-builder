@@ -217,3 +217,18 @@ async def test_quiesce_calls_share_the_first_deadline(monkeypatch: pytest.Monkey
     assert timeouts[-1] == 0.0
     release.set()
     await asyncio.sleep(0)
+
+
+async def test_quiesce_logs_the_writes_still_running_at_its_deadline(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    release = asyncio.Event()
+    caller = asyncio.create_task(run_to_completion(release.wait(), name="write kitchen.yaml"))
+    await asyncio.sleep(0)
+
+    with caplog.at_level(logging.WARNING):
+        await quiesce_uncancellable(timeout=0.01)
+
+    assert "unfinished writes at shutdown: write kitchen.yaml" in caplog.text
+    release.set()
+    await caller
