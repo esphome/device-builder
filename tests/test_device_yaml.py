@@ -1179,7 +1179,6 @@ def test_resolve_chip_mcu_resolves(config: dict, platform: str, expected: str) -
         # Platforms that need no split.
         ({"esp32": {"board": "esp32dev"}}, "esp32"),
         ({"esp8266": {"board": "d1_mini"}}, "esp8266"),
-        ({"nrf52": {"board": "adafruit_itsybitsy_nrf52840"}}, "nrf52"),
         # The chip is not named: never guess one of several.
         ({"rtl87xx": {"board": "custom"}}, "rtl87xx"),
         ({"rtl87xx": {}}, "rtl87xx"),
@@ -1196,6 +1195,20 @@ def test_resolve_chip_mcu_resolves(config: dict, platform: str, expected: str) -
 )
 def test_resolve_chip_mcu_none(config: Any, platform: str) -> None:
     assert resolve_chip_mcu(config, "", platform) is None
+
+
+def test_resolve_chip_mcu_resolves_nrf52_boards(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An nRF52 board names its chip once the snapshot carries nrf52 rows."""
+    caps = load_platform_capabilities_index()
+    rows = {"xiao_ble": "nrf52840", "xiao_nrf54lm20a": "nrf54lm20", "nrf54l15dk": "nrf54l15"}
+    monkeypatch.setattr(
+        device_yaml._chip,
+        "load_platform_capabilities_index",
+        lambda: caps._replace(board_mcus={**caps.board_mcus, "nrf52": rows}),
+    )
+    assert resolve_chip_mcu({"nrf52": {"board": "xiao_nrf54lm20a"}}, "", "nrf52") == "nrf54lm20"
+    assert resolve_chip_mcu(None, "nrf52:\n  board: nrf54l15dk\n", "nrf52") == "nrf54l15"
+    assert resolve_chip_mcu({"nrf52": {"board": "custom"}}, "", "nrf52") is None
 
 
 def test_resolve_chip_mcu_resolves_substitutions() -> None:

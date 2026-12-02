@@ -310,6 +310,12 @@ class FirmwareController:  # noqa: PLR0904 (grandfathered; new public methods ne
             raise
         return await self._enqueue(job)
 
+    @api_command("firmware/prune_build_env")
+    async def prune_build_env(self, **kwargs: Any) -> FirmwareJob:
+        """Queue ``esphome prune``; ``PRECONDITION_FAILED`` if the installed esphome lacks it."""
+        cli.require_prune_support()
+        return await self._enqueue(self._create_job("", JobType.PRUNE_BUILD_ENV))
+
     @api_command("firmware/install")
     async def install(
         self,
