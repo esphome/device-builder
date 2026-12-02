@@ -10678,6 +10678,7 @@ def _expand_libretiny(platforms: Iterable[str]) -> list[str]:
 
 def _root_frameworks(schema: Any, *, component_id: str) -> frozenset[str] | None:
     """Read conjunctive framework validators on the component schema."""
+    _check_framework_gate_shape()
     if isinstance(schema, vol.All):
         gates = [
             gate
@@ -10685,9 +10686,7 @@ def _root_frameworks(schema: Any, *, component_id: str) -> frozenset[str] | None
             if (gate := _root_frameworks(child, component_id=component_id)) is not None
         ]
         return frozenset.intersection(*gates) if gates else None
-    if getattr(schema, "__module__", None) == "esphome.config_validation" and getattr(
-        schema, "__qualname__", ""
-    ).startswith("only_with_framework."):
+    if _is_framework_gate(schema):
         try:
             frameworks = _closure_nonlocals(schema)["frameworks"]
         except (KeyError, ValueError) as exc:
@@ -10698,6 +10697,26 @@ def _root_frameworks(schema: Any, *, component_id: str) -> frozenset[str] | None
             ) from exc
         return frozenset(frameworks)
     return None
+
+
+def _is_framework_gate(schema: Any) -> bool:
+    """Whether *schema* is a validator built by ``cv.only_with_framework``."""
+    return getattr(schema, "__module__", None) == "esphome.config_validation" and getattr(
+        schema, "__qualname__", ""
+    ).startswith("only_with_framework.")
+
+
+@cache
+def _check_framework_gate_shape() -> None:
+    """Fail the sync when ``cv.only_with_framework`` builds a gate ``_is_framework_gate`` misses."""
+    import esphome.config_validation as cv
+
+    gate = cv.only_with_framework("zephyr")
+    if not _is_framework_gate(gate):
+        raise SystemExit(
+            f"cv.only_with_framework now returns {gate.__module__}.{gate.__qualname__}; "
+            "update _is_framework_gate."
+        )
 
 
 @cache

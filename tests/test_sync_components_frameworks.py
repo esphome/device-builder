@@ -223,3 +223,20 @@ def test_missing_platform_framework_import_warns_once_and_preserves_catalog_meta
         ] == [logging.WARNING]
     finally:
         sync._platform_framework_pairs.cache_clear()
+
+
+def test_a_renamed_framework_gate_fails_the_sync(monkeypatch: pytest.MonkeyPatch) -> None:
+    def only_with_framework(_frameworks: object) -> object:
+        def renamed(value: object) -> object:
+            return value
+
+        renamed.__module__ = "esphome.config_validation"
+        return renamed
+
+    sync._check_framework_gate_shape.cache_clear()
+    try:
+        monkeypatch.setattr(cv, "only_with_framework", only_with_framework)
+        with pytest.raises(SystemExit, match="update _is_framework_gate"):
+            sync._root_frameworks(cv.All(cv.string), component_id="template")
+    finally:
+        sync._check_framework_gate_shape.cache_clear()
