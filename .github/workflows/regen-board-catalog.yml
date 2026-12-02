@@ -10,8 +10,11 @@ name: Regenerate board catalog
 # artifact. test.yml's drift gate stays as the enforcing backstop; this
 # workflow must never become a required check.
 #
-# Security model (pull_request_target => secrets reachable):
-# every executed script comes from the BASE checkout; the PR head is
+# Security model (workflow_run => secrets reachable): the PR event
+# doorbell (pr-event.yml) carries no data, so this workflow always runs
+# from the default branch and reads the PR from the API; only an open PR
+# against main whose head still matches the doorbell's commit is handled.
+# Every executed script comes from the BASE checkout; the PR head is
 # checked out as *data only* and only its definitions/boards +
 # definitions/components trees are overlaid (parsed via CSafeLoader /
 # orjson — no code paths). The run skips entirely when the PR touches
@@ -29,18 +32,16 @@ name: Regenerate board catalog
 # computes, uploads the patch artifact, and logs what it would do.
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths:
-      - "esphome_device_builder/definitions/boards/**/manifest.yaml"
+  workflow_run:
+    workflows: [PR event]
+    types: [completed]
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: regen-board-catalog-${{ github.event.pull_request.number }}
+  group: regen-board-catalog-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
@@ -48,11 +49,7 @@ jobs:
     name: Regenerate
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Bot PRs (catalog syncs, dependabot) already carry their regen or
-    # never touch manifests; a null head repo is a fork deleted mid-flight.
-    if: >-
-      github.event.pull_request.head.repo != null
-      && github.event.pull_request.user.type != 'Bot'
+    if: github.event.workflow_run.event == 'pull_request'
     steps:
       - name: Inspect PR files
         id: inspect
@@ -60,11 +57,35 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
+            const run = context.payload.workflow_run;
+            const skip = (why) => {
+              core.notice(`Skipping auto-regen: ${why}`);
+              core.setOutput('skip', 'true');
+            };
+            // A null head repo is a fork deleted mid-flight.
+            if (!run.head_repository) return skip('the head repository is gone.');
+            const prs = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', per_page: 100,
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+            });
+            // A head that moved on gets its own doorbell run.
+            const pr = prs.find(p => p.head.sha === run.head_sha && p.base.ref === 'main');
+            if (!pr) return skip('no open PR against main at this head commit.');
+            // Bot PRs (catalog syncs, dependabot) already carry their regen or
+            // never touch manifests.
+            if (pr.user.type === 'Bot') return skip('bot PR.');
             const files = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: context.payload.pull_request.number,
-              per_page: 100,
+              owner, repo, pull_number: pr.number, per_page: 100,
             });
             const paths = files.map(f => f.filename);
+            // Every PR event rings the doorbell; one that edits no board
+            // manifest has nothing to regenerate, so skip it quietly.
+            const manifestRe = /^esphome_device_builder\/definitions\/boards\/.+\/manifest\.yaml$/;
+            if (!paths.some(p => manifestRe.test(p))) {
+              core.info('No board manifest in the diff.');
+              core.setOutput('skip', 'true');
+              return;
+            }
             // Skip when the PR could influence what this workflow
             // executes or installs — the drift gate covers those PRs.
             const codePatterns = [
@@ -92,10 +113,13 @@ jobs:
               core.setOutput('skip', 'true');
               return;
             }
-            const head = context.payload.pull_request.head;
             core.setOutput('skip', 'false');
             core.setOutput('board_ids', ids.join(' '));
-            core.setOutput('is_fork', String(head.repo.full_name !== `${owner}/${repo}`));
+            core.setOutput('number', String(pr.number));
+            core.setOutput('head_repo', pr.head.repo.full_name);
+            core.setOutput('head_ref', pr.head.ref);
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('is_fork', String(pr.head.repo.full_name !== `${owner}/${repo}`));
 
       - name: Check out base (trusted, executed)
         if: steps.inspect.outputs.skip != 'true'
@@ -109,10 +133,10 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           path: pr
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ steps.inspect.outputs.head_repo }}
+          ref: ${{ steps.inspect.outputs.head_sha }}
           persist-credentials: false
-          # checkout v7 refuses fork heads under pull_request_target by
+          # checkout v7 refuses fork heads under workflow_run by
           # default (pwn-request guard). This checkout is the reviewed
           # exception the opt-in exists for: nothing under pr/ is ever
           # executed or imported — only the definitions data trees are
@@ -224,7 +248,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: board-catalog-regen-${{ github.event.pull_request.number }}
+          name: board-catalog-regen-${{ steps.inspect.outputs.number }}
           path: board-catalog-regen.patch
           retention-days: 14
 
@@ -249,8 +273,8 @@ jobs:
           TOKEN: ${{ steps.token.outputs.token }}
           SLUG: ${{ steps.token.outputs.app-slug }}
           REPO: ${{ github.repository }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ steps.inspect.outputs.head_ref }}
+          HEAD_SHA: ${{ steps.inspect.outputs.head_sha }}
           BOARD_IDS: ${{ steps.inspect.outputs.board_ids }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -283,11 +307,12 @@ jobs:
         env:
           CHANGED: ${{ steps.stage.outputs.changed }}
           PIN: ${{ steps.stage.outputs.pin }}
+          PR_NUMBER: ${{ steps.inspect.outputs.number }}
         with:
           script: |
             const marker = '<!-- board-catalog-regen -->';
             const { owner, repo } = context.repo;
-            const issue_number = context.payload.pull_request.number;
+            const issue_number = Number(process.env.PR_NUMBER);
             const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             // Full sync, not per-id update_board.py: it handles deleted
             // and renamed boards too, and mirrors what this run executed.
