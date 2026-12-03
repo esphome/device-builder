@@ -60,32 +60,36 @@ jobs:
             ];
             const { owner, repo } = context.repo;
 
-            // A fork's run doesn't name its pull request, so match the
-            // head repository, branch and exact commit.
+            // A fork's run doesn't name its pull request, so match the head
+            // repository and branch; not the commit, which a later push may
+            // have replaced by the time a queued run starts.
             async function findPullRequests() {
               if (context.eventName === 'workflow_dispatch') {
                 return [Number(process.env.PR_NUMBER)];
               }
-              const open = await github.paginate(github.rest.pulls.list, {
-                owner, repo, state: 'open', per_page: 100,
+              const list = (extra) => github.paginate(github.rest.pulls.list, {
+                owner, repo, state: 'open', per_page: 100, ...extra,
               });
               if (context.eventName === 'workflow_run') {
                 const run = context.payload.workflow_run;
-                const matched = open
-                  .filter(pr => pr.head.sha === run.head_sha
-                    && pr.head.ref === run.head_branch
-                    && pr.head.repo?.id === run.head_repository?.id)
-                  .map(pr => pr.number);
+                const head = run.head_repository;
+                const matched = head
+                  ? (await list({
+                    head: `${head.owner.login}:${run.head_branch}`,
+                  }))
+                    .filter(pr => pr.head.repo?.id === head.id)
+                    .map(pr => pr.number)
+                  : [];
                 if (matched.length === 0) {
                   core.notice(
-                    `No open PR at ${run.head_sha} from `
-                    + `${run.head_repository?.full_name ?? 'a deleted fork'}`);
+                    `No open PR for ${run.head_branch} from `
+                    + `${head?.full_name ?? 'a deleted fork'}`);
                 }
                 return matched;
               }
               // Scheduled: everything touched in the last two hours.
               const since = Date.now() - 2 * 60 * 60 * 1000;
-              return open
+              return (await list({}))
                 .filter(pr => Date.parse(pr.updated_at) >= since)
                 .map(pr => pr.number);
             }
