@@ -122,7 +122,7 @@ jobs:
                 : pr.base.ref !== 'main' ? `targets ${pr.base.ref}` : null;
               if (skip) {
                 core.notice(`#${issue_number} skipped: ${skip}`);
-                return true;
+                return;
               }
 
               const ticked = tickedLabels(pr.body);
@@ -141,8 +141,8 @@ jobs:
                 });
               if (error) {
                 await status('failure', error);
-                core.error(`#${issue_number}: ${error}`);
-                return false;
+                core.notice(`#${issue_number}: ${error}`);
+                return;
               }
 
               const desired = ticked[0];
@@ -172,22 +172,22 @@ jobs:
                 throw e;
               }
               await status('success', `Labelled ${desired}`);
-              return true;
+              return;
             }
 
             // One PR's API error must not stop the others in a sweep.
-            let invalid = false;
             let errored = false;
             for (const number of await findPullRequests()) {
               try {
-                invalid = !(await apply(number)) || invalid;
+                await apply(number);
               } catch (e) {
                 core.error(`#${number}: ${e.message}`);
                 errored = true;
               }
             }
-            // A missing tick is reported by the PR's status, so a scheduled
-            // sweep stays green for it; an API error may have left no status.
-            if (errored || (invalid && context.eventName !== 'schedule')) {
+            // A missing tick is reported by the PR's own status. The run's
+            // result lands on main's head commit, so only an API error, which
+            // may have left a PR without a status, fails it.
+            if (errored) {
               core.setFailed('A pull request could not be labelled.');
             }
