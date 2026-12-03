@@ -1,0 +1,1 @@
+{"id":"storage.has_media","name":"Storage → Has Media","description":"","docs_url":"https://esphome.io/automations/actions","domain":"storage","config_entries":[{"key":"id","type":"id","label":"ID","display_format":null,"references_component":"storage"}],"accepts_condition_list":false,"scalar_shorthand_key":"id"}
