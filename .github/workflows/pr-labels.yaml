@@ -117,8 +117,11 @@ jobs:
               const { data: pr } = await github.rest.pulls.get({
                 owner, repo, pull_number: issue_number,
               });
-              if (pr.state !== 'open' || pr.user.type === 'Bot'
-                || pr.base.ref !== 'main') {
+              const skip = pr.state !== 'open' ? pr.state
+                : pr.user.type === 'Bot' ? 'opened by a bot'
+                : pr.base.ref !== 'main' ? `targets ${pr.base.ref}` : null;
+              if (skip) {
+                core.notice(`#${issue_number} skipped: ${skip}`);
                 return true;
               }
 
