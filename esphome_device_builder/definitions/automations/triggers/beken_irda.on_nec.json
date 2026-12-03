@@ -1,0 +1,1 @@
+{"id":"beken_irda.on_nec","name":"Beken Irda → On Nec","description":"An automation to perform when a NEC remote code has been decoded. A variable `x` is provided.","docs_url":"https://esphome.io/components/beken_irda/#automations","applies_to":["beken_irda"],"is_device_level":false,"supports_list":true,"config_entries":[]}
