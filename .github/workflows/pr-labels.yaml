@@ -61,7 +61,7 @@ jobs:
             const { owner, repo } = context.repo;
 
             // A fork's run doesn't name its pull request, so match the
-            // head repository and the exact commit.
+            // head repository, branch and exact commit.
             async function findPullRequests() {
               if (context.eventName === 'workflow_dispatch') {
                 return [Number(process.env.PR_NUMBER)];
@@ -73,6 +73,7 @@ jobs:
                 const run = context.payload.workflow_run;
                 const matched = open
                   .filter(pr => pr.head.sha === run.head_sha
+                    && pr.head.ref === run.head_branch
                     && pr.head.repo?.id === run.head_repository?.id)
                   .map(pr => pr.number);
                 if (matched.length === 0) {
