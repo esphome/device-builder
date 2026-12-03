@@ -71,10 +71,16 @@ jobs:
               });
               if (context.eventName === 'workflow_run') {
                 const run = context.payload.workflow_run;
-                return open
+                const matched = open
                   .filter(pr => pr.head.sha === run.head_sha
-                    && pr.head.repo?.id === run.head_repository.id)
+                    && pr.head.repo?.id === run.head_repository?.id)
                   .map(pr => pr.number);
+                if (matched.length === 0) {
+                  core.notice(
+                    `No open PR at ${run.head_sha} from `
+                    + `${run.head_repository?.full_name ?? 'a deleted fork'}`);
+                }
+                return matched;
               }
               // Scheduled: everything touched in the last two hours.
               const since = Date.now() - 2 * 60 * 60 * 1000;
@@ -153,7 +159,8 @@ jobs:
                 }
               } catch (e) {
                 await status(
-                  'error', `Could not apply ${desired}: ${e.message}`);
+                  'error', `Could not apply ${desired}: ${e.message}`,
+                ).catch(se => core.error(`#${issue_number}: ${se.message}`));
                 throw e;
               }
               await status('success', `Labelled ${desired}`);
@@ -161,16 +168,18 @@ jobs:
             }
 
             // One PR's API error must not stop the others in a sweep.
-            let ok = true;
+            let invalid = false;
+            let errored = false;
             for (const number of await findPullRequests()) {
               try {
-                ok = (await apply(number)) && ok;
+                invalid = !(await apply(number)) || invalid;
               } catch (e) {
                 core.error(`#${number}: ${e.message}`);
-                ok = false;
+                errored = true;
               }
             }
-            // The status reports it on the PR; a scheduled sweep stays green.
-            if (!ok && context.eventName !== 'schedule') {
+            // A missing tick is reported by the PR's status, so a scheduled
+            // sweep stays green for it; an API error may have left no status.
+            if (errored || (invalid && context.eventName !== 'schedule')) {
               core.setFailed('A pull request could not be labelled.');
             }
