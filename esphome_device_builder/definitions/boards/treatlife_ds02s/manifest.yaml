@@ -55,5 +55,5 @@ source:
   type: esphome-devices
   remote_id: TreatLife-DS02S
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/TreatLife-DS02S/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: be155dc6246ae3e4c7d770cbfa66b6a3024498405c223c21efee09d9e8973897

@@ -93,5 +93,5 @@ source:
   type: esphome-devices
   remote_id: BlitzWolf-BW-SHP9
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/BlitzWolf-BW-SHP9/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 8b08a3f800eee1b6c9c14bf7dd6afa9504391c6bcfa4aade0ba1162add6a5df8

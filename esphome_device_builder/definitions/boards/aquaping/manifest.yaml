@@ -35,5 +35,5 @@ source:
   type: esphome-devices
   remote_id: AquaPing
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/AquaPing/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 248f0ee3e41f1ee7df41cf550a9f780696da3c208035e71682feaa41c9d0c913

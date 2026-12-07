@@ -1937,5 +1937,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-N30
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-N30/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 70a0651f4125b5aacf1a1ba66db43e8db0353428bcb816d3342ce811385cd2aa

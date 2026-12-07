@@ -89,5 +89,5 @@ source:
   type: esphome-devices
   remote_id: Athom-GU10-Bulb
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Athom-GU10-Bulb/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 3463543b649eca9bd234a82d7b2b53d0e33a268024f7dc1da1a167d5590591fb

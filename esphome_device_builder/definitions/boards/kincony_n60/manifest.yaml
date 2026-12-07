@@ -3764,5 +3764,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-N60
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-N60/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 69ba3172757c42b3dbb6bd35a8e5b5881af4fa364ec7f356141432c949dc9d5e

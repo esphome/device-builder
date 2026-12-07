@@ -64,5 +64,5 @@ source:
   type: esphome-devices
   remote_id: ESP32-Relay-X2
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/ESP32-Relay-X2/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: df03b40d47061c061907d9cfe98c52e7eebd4eb1beee0066b9556f3e057a42e8

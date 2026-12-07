@@ -97,5 +97,5 @@ source:
   type: esphome-devices
   remote_id: Tuya-Smart-Plug-16A-IL
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Tuya-Smart-Plug-16A-IL/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 0ad34e5066c95424e789a32e7745b3110ecfb742ed38606aa280386a11199457

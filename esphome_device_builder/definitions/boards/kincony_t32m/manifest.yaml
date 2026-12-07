@@ -1264,5 +1264,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-T32M
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-T32M/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: ffb701fa33369d57689712a967bb3262a2934f05a60fb2097af48283aa140df2

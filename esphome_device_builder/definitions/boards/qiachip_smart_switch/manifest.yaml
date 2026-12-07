@@ -35,5 +35,5 @@ source:
   type: esphome-devices
   remote_id: QIACHIP-Smart-Switch
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/QIACHIP-Smart-Switch/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 3929d7a1c3a0c227272585fdd5637bb5a03b1a1df6fb7a2960d4a903d35aa60e

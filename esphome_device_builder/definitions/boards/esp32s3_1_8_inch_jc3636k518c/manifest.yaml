@@ -658,5 +658,5 @@ source:
   type: esphome-devices
   remote_id: ESP32S3-1.8-inch-JC3636K518C
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/ESP32S3-1.8-inch-JC3636K518C/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 1617cc473ac6bcc2d854dc91eb31bda702f4ed5f50947a8e88e1021af23c0ce7

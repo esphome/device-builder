@@ -137,5 +137,5 @@ source:
   type: esphome-devices
   remote_id: Generic-2CH-Wifi-Curtain-Module
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Generic-2CH-Wifi-Curtain-Module/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 29a66255ec94efe299c0dd476793d68886c0229a86dabd166741a090ee33d7bf

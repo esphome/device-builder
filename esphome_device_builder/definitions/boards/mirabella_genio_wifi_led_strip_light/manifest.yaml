@@ -89,5 +89,5 @@ source:
   type: esphome-devices
   remote_id: Mirabella-Genio-WiFi-LED-Strip-Light
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Mirabella-Genio-WiFi-LED-Strip-Light/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 0179382749064a63407e97fbdfdd42ca91201b15a4ff5c2fd2374966ab33d808

@@ -97,5 +97,5 @@ source:
   type: esphome-devices
   remote_id: Gosund-SL2
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Gosund-SL2/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: d5952ce034af8850d659f4d66f61e41d2ed98824c0897e41e5011e1c6d911409

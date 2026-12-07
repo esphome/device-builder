@@ -54,5 +54,5 @@ source:
   type: esphome-devices
   remote_id: eWeLink-SANT-SUD01
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/eWeLink-SANT-SUD01/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 5f5d6c1c85f24f9a777e7f8d9e89b71a85ee1c40dd17cd98f8bab4b680857edf
