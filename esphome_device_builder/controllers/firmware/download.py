@@ -277,11 +277,11 @@ def _resolve_artifact_path(configuration: str, file: str) -> tuple[Path, str]:
         raise FileNotFoundError(msg)
 
     base_dir = storage.firmware_bin_path.parent.resolve()
+    target = base_dir / file
     if file == ELF_DOWNLOAD and (elf := resolve_elf_path(storage)) is not None:
         # The ELF is offered under its PlatformIO name whatever the build calls it
-        path = elf.resolve()
-    else:
-        path = resolve_under_root(base_dir / file, base_dir)
+        target = elf
+    path = resolve_under_root(target, base_dir)
 
     if not path.is_file():
         msg = f"Binary not found: {file}"
