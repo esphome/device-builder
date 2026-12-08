@@ -73,7 +73,7 @@ async def test_get_logs_until_duration_splits_device_and_cli_lines(
         mcp_client, "get_logs", {"configuration": "kitchen.yaml", "duration": 1}
     )
     assert stub.cancelled
-    assert stub.kwargs == {"configuration": "kitchen.yaml", "port": "", "no_states": False}
+    assert stub.kwargs == {"configuration": "kitchen.yaml", "port": "", "no_states": True}
     assert data["stopped"] == "duration"
     assert data["exit_code"] is None
     assert data["device_lines"] == 7

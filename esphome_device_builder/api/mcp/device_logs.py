@@ -129,7 +129,7 @@ async def _get_logs(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
             client=collector,
             configuration=configuration,
             port=args.get("port", ""),
-            no_states=False,
+            no_states=True,
         ),
         collector,
         args["duration"],
