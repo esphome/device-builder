@@ -180,7 +180,7 @@ async def test_download_token_rejects_elf_symlink_escaping_the_build_dir(
 
     with pytest.raises(CommandError) as excinfo:
         await controller.download_token(configuration="kitchen.yaml", file="firmware.elf")
-    assert excinfo.value.code == ErrorCode.INVALID_ARGS
+    assert excinfo.value.code == ErrorCode.NOT_FOUND
 
 
 async def test_download_token_rejects_traversal(

@@ -177,8 +177,9 @@ def collect_download_entries(
     for entry in downloads:
         # A row the download would refuse (it resolves outside the build dir)
         # is not offered.
+        target = elf if entry["file"] == ELF_DOWNLOAD and elf else build_dir / entry["file"]
         try:
-            resolve_under_root(build_dir / entry["file"], build_dir)
+            resolve_under_root(target, build_dir)
         except PathEscapeError as err:
             _LOGGER.warning("Not listing %s: %s", entry["file"], err)
             continue
