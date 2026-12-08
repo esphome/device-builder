@@ -904,7 +904,7 @@ def test_pack_build_artifacts_native_idf_omits_pio_metadata(tmp_path: Path) -> N
         extra_build_files={
             "build/firmware.factory.bin": b"FACTORY",
             "build/firmware.ota.bin": b"OTA",
-            "build/firmware.elf": b"ELF",
+            "build/kitchen.elf": b"ELF",
         },
     )
 
@@ -919,7 +919,7 @@ def test_pack_build_artifacts_native_idf_omits_pio_metadata(tmp_path: Path) -> N
     assert "build/kitchen.bin" in names
     assert "build/firmware.factory.bin" in names
     assert "build/firmware.ota.bin" in names
-    assert "build/firmware.elf" in names
+    assert "build/kitchen.elf" in names
 
 
 def test_pack_build_artifacts_native_arduino_packs_idedata_without_pio_ini(
