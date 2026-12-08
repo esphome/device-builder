@@ -320,13 +320,11 @@ def remove_device_files(yaml_path: Path, configuration: str) -> None:
 
 
 def resolve_elf_path(storage: StorageJSON) -> Path | None:
-    """Return the build's ELF; ``None`` without a firmware path.
+    """
+    Return the build's ELF; ``None`` without a firmware path.
 
-    The ELF sits beside the firmware binary under the binary's name:
-    ``firmware.elf`` next to PlatformIO's ``firmware.bin``, ``<name>.elf``
-    next to native ESP-IDF's ``<name>.bin``. That is what
-    ``remote_build/artifact_platforms/*.py`` packs and what makes the ELF
-    reachable from the sidecar alone.
+    Beside the firmware binary under its name: ``firmware.elf`` next to
+    PlatformIO's ``firmware.bin``, ``<name>.elf`` next to ESP-IDF's ``<name>.bin``.
     """
     if storage.firmware_bin_path is None:
         return None
