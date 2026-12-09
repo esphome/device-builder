@@ -22,11 +22,10 @@ BUILD_FILES: tuple[str, ...] = (
     ".pioenvs/{name}/ota_data_initial.bin",
     # Native ESP-IDF (non-PIO) layout — only present when the
     # build went through ``KEY_NATIVE_IDF``; harmlessly skipped
-    # otherwise. ``build/firmware.elf`` is the native-IDF ELF; the
-    # ``.pioenvs`` copy above wins the basename dedupe when both exist.
+    # otherwise. ESP-IDF names the binary and the ELF after the project.
     "build/firmware.factory.bin",
     "build/{name}.bin",
-    "build/firmware.elf",
+    "build/{name}.elf",
     # Native counterparts of the PIO bootloader/partition trio above.
     # ``esphome upload --bootloader`` / ``--partition-table`` read the
     # first two on an esp-idf-toolchain build; ``ota_data_initial.bin``
@@ -35,3 +34,8 @@ BUILD_FILES: tuple[str, ...] = (
     "build/partition_table/partition-table.bin",
     "build/ota_data_initial.bin",
 )
+
+# ``(source, alias)`` pairs: the source is packed a second time under the
+# alias, so an offloader that still looks for ``firmware.elf`` gets this
+# build's ELF rather than none or a stale copy left in the tree.
+BUILD_FILE_ALIASES: tuple[tuple[str, str], ...] = (("build/{name}.elf", "build/firmware.elf"),)
