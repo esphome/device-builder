@@ -11121,10 +11121,10 @@ def build_automations(  # noqa: C901
         registry_ranges or {},
         registry_groups or {},
     )
+    triggers = _drop_platform_trigger_twins(_dedupe_by_id(triggers))
+    _link_undocumented_triggers(triggers, component_docs or {})
     automations = {
-        "triggers": _link_undocumented_triggers(
-            _drop_platform_trigger_twins(_dedupe_by_id(triggers)), component_docs or {}
-        ),
+        "triggers": triggers,
         "actions": actions,
         "conditions": conditions,
         "light_effects": effects,
@@ -12146,10 +12146,8 @@ def _drop_platform_trigger_twins(triggers: list[dict]) -> list[dict]:
     return [t for t in triggers if not is_twin(t)]
 
 
-def _link_undocumented_triggers(
-    triggers: list[dict], component_docs: Mapping[str, str]
-) -> list[dict]:
-    """Point a trigger with no docs of its own at its component's docs page."""
+def _link_undocumented_triggers(triggers: list[dict], component_docs: Mapping[str, str]) -> None:
+    """Point each trigger with no docs of its own at its component's docs page, in place."""
     for trigger in triggers:
         if (
             trigger["description"]
@@ -12159,7 +12157,6 @@ def _link_undocumented_triggers(
             continue
         if url := component_docs.get(trigger["applies_to"][0]):
             trigger["docs_url"] = url
-    return triggers
 
 
 def _dedupe_by_id(entries: list[dict]) -> list[dict]:
