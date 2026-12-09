@@ -915,35 +915,7 @@ def main() -> int:
     # Mute that noise; genuine import failures still log at ERROR.
     logging.getLogger("esphome.loader").setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(
-        description=(
-            "Generate components.index.json + per-id body files under "
-            "definitions/components/ from ESPHome's pre-built schema bundle."
-        ),
-    )
-    parser.add_argument(
-        "--version",
-        help="ESPHome release tag to use (e.g. '2026.4.3'). Defaults to the latest GitHub release.",
-    )
-    parser.add_argument(
-        "--include-prereleases",
-        action="store_true",
-        help="When auto-selecting the latest release, also consider prereleases.",
-    )
-    parser.add_argument(
-        "--clean",
-        action="store_true",
-        help="Wipe cached schemas and docs-derived caches before fetching.",
-    )
-    parser.add_argument(
-        "--limit-component",
-        action="append",
-        default=[],
-        help="If given, only emit catalog entries for the listed component "
-        "ids (e.g. ``--limit-component dht --limit-component wifi``). "
-        "For local debugging.",
-    )
-    args = parser.parse_args()
+    args = _parse_args()
 
     if args.clean:
         _clean_caches()
@@ -1022,7 +994,7 @@ def main() -> int:
             len(automations["light_effects"]),
         )
         # Guards the automations emit; components are already on disk.
-        _guard_automations(automations)
+        _guard_automations(automations, allow_dropped_triggers=args.allow_dropped_triggers)
         _emit_split_automations_catalog(automations, version)
     else:
         _LOGGER.warning(
@@ -1062,6 +1034,45 @@ def main() -> int:
             _MIGRATION_RULES_INDEX_FILE,
         )
     return 0
+
+
+def _parse_args() -> argparse.Namespace:
+    """Parse the sync's command line."""
+    parser = argparse.ArgumentParser(
+        description=(
+            "Generate components.index.json + per-id body files under "
+            "definitions/components/ from ESPHome's pre-built schema bundle."
+        ),
+    )
+    parser.add_argument(
+        "--version",
+        help="ESPHome release tag to use (e.g. '2026.4.3'). Defaults to the latest GitHub release.",
+    )
+    parser.add_argument(
+        "--include-prereleases",
+        action="store_true",
+        help="When auto-selecting the latest release, also consider prereleases.",
+    )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="Wipe cached schemas and docs-derived caches before fetching.",
+    )
+    parser.add_argument(
+        "--limit-component",
+        action="append",
+        default=[],
+        help="If given, only emit catalog entries for the listed component "
+        "ids (e.g. ``--limit-component dht --limit-component wifi``). "
+        "For local debugging.",
+    )
+    parser.add_argument(
+        "--allow-dropped-triggers",
+        action="store_true",
+        help="Let a committed trigger the installed esphome still accepts drop from the "
+        "catalog, for a run that removes one on purpose.",
+    )
+    return parser.parse_args()
 
 
 # ---------------------------------------------------------------------------
@@ -11961,10 +11972,11 @@ def _extract_triggers_from_section(
     return out
 
 
-def _guard_automations(automations: dict[str, list[dict]]) -> None:
+def _guard_automations(automations: dict[str, list[dict]], *, allow_dropped_triggers: bool) -> None:
     """Abort before the automations emit on an unhandled shape or a dropped live trigger."""
     _fail_on_unhandled_schema_shapes()
-    _fail_on_vanished_live_triggers(automations["triggers"])
+    if not allow_dropped_triggers:
+        _fail_on_vanished_live_triggers(automations["triggers"])
 
 
 def _fail_on_vanished_live_triggers(triggers: list[dict]) -> None:
@@ -11983,7 +11995,8 @@ def _fail_on_vanished_live_triggers(triggers: list[dict]) -> None:
         raise SystemExit(
             "committed triggers the installed esphome still accepts were not emitted:\n"
             f"{rows}\n"
-            "Teach _extract_triggers_from_section the new schema shape."
+            "Teach _extract_triggers_from_section the new schema shape, or rerun with "
+            "--allow-dropped-triggers if the drop is deliberate."
         )
 
 

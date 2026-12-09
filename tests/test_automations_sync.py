@@ -614,6 +614,24 @@ def test_build_automations_peels_an_extends_only_trigger_wrapper(tmp_path: Path)
                                     "schema": {"extends": ["sun.CONFIG_SCHEMA"]},
                                     "type": "schema",
                                 },
+                                "on_dusk": {
+                                    "key": "Optional",
+                                    "schema": {
+                                        "extends": ["sun.ELEVATION_AUTOMATIONS_SCHEMA"],
+                                        "config_vars": {"offset": {"key": "Optional"}},
+                                    },
+                                    "type": "schema",
+                                },
+                                "on_dawn": {
+                                    "key": "Optional",
+                                    "schema": {
+                                        "extends": [
+                                            "sun.ELEVATION_AUTOMATIONS_SCHEMA",
+                                            "sun.CONFIG_SCHEMA",
+                                        ],
+                                    },
+                                    "type": "schema",
+                                },
                             },
                         },
                     },
@@ -1673,3 +1691,13 @@ def test_upstream_removed_or_emitted_triggers_pass_the_guard(
 ) -> None:
     _committed_triggers(tmp_path, monkeypatch, ["sun.on_sunrise", "cover.on_open"])
     sync_components._fail_on_vanished_live_triggers([{"id": "sun.on_sunrise"}])
+
+
+def test_allow_dropped_triggers_skips_the_vanished_trigger_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _committed_triggers(tmp_path, monkeypatch, ["sun.on_sunrise"])
+    monkeypatch.setattr(sync_components, "_fail_on_unhandled_schema_shapes", lambda: None)
+    sync_components._guard_automations({"triggers": []}, allow_dropped_triggers=True)
+    with pytest.raises(SystemExit, match="--allow-dropped-triggers"):
+        sync_components._guard_automations({"triggers": []}, allow_dropped_triggers=False)
