@@ -276,7 +276,7 @@ async def test_decode_backtrace_esp_idf_with_only_an_elf_says_elf_only(
     firmware_bin = build_path / "build" / "kitchen.bin"
     firmware_bin.parent.mkdir(parents=True, exist_ok=True)
     firmware_bin.write_bytes(b"bin")
-    (build_path / "build" / "firmware.elf").write_bytes(b"elf")
+    (build_path / "build" / "kitchen.elf").write_bytes(b"elf")
     write_storage_json(
         tmp_path,
         "kitchen.yaml",
@@ -525,7 +525,7 @@ async def test_decode_backtrace_reports_staleness_when_declining_to_decode(
     firmware_bin = build_path / "build" / "kitchen.bin"
     firmware_bin.parent.mkdir(parents=True, exist_ok=True)
     firmware_bin.write_bytes(b"bin")
-    (build_path / "build" / "firmware.elf").write_bytes(b"elf")
+    (build_path / "build" / "kitchen.elf").write_bytes(b"elf")
     write_storage_json(
         tmp_path,
         "kitchen.yaml",

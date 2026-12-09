@@ -42,6 +42,32 @@ def _seed_build(tmp_path: Path, monkeypatch: Any, *, files: tuple[str, ...]) -> 
     )
 
 
+async def test_download_token_resolves_native_idf_elf(
+    tmp_path: Path, monkeypatch: Any, firmware_controller_factory: FirmwareControllerFactory
+) -> None:
+    """A native ESP-IDF build's <name>.elf is served under the firmware.elf download name."""
+    monkeypatch.setattr(
+        "esphome_device_builder.controllers.firmware.download.resolve_storage_path",
+        lambda configuration: tmp_path / ".esphome" / "storage" / f"{configuration}.json",
+    )
+    build_dir = tmp_path / ".esphome" / "build" / "kitchen" / "build"
+    build_dir.mkdir(parents=True)
+    (build_dir / "kitchen.elf").write_bytes(b"x")
+    write_storage_json(
+        tmp_path,
+        "kitchen.yaml",
+        firmware_bin_path=build_dir / "kitchen.bin",
+        overrides={"esp_platform": "esp32"},
+    )
+    controller = firmware_controller_factory()
+
+    result = await controller.download_token(configuration="kitchen.yaml", file="firmware.elf")
+
+    assert result["filename"] == "kitchen-firmware.elf"
+    token = result["token"]
+    assert controller.download_tokens.consume(token) == ("kitchen.yaml", "firmware.elf")
+
+
 async def test_download_token_mints_token_and_filename(
     tmp_path: Path, monkeypatch: Any, firmware_controller_factory: FirmwareControllerFactory
 ) -> None:
@@ -124,6 +150,32 @@ async def test_download_token_missing_artifact_errors(
 ) -> None:
     """A built device missing the requested file fails at mint, not at download."""
     _seed_build(tmp_path, monkeypatch, files=())  # build dir present, no firmware.elf
+    controller = firmware_controller_factory()
+
+    with pytest.raises(CommandError) as excinfo:
+        await controller.download_token(configuration="kitchen.yaml", file="firmware.elf")
+    assert excinfo.value.code == ErrorCode.NOT_FOUND
+
+
+async def test_download_token_rejects_elf_symlink_escaping_the_build_dir(
+    tmp_path: Path, monkeypatch: Any, firmware_controller_factory: FirmwareControllerFactory
+) -> None:
+    """The ELF resolved from the binary's name is held to the build-directory boundary."""
+    monkeypatch.setattr(
+        "esphome_device_builder.controllers.firmware.download.resolve_storage_path",
+        lambda configuration: tmp_path / ".esphome" / "storage" / f"{configuration}.json",
+    )
+    build_dir = tmp_path / ".esphome" / "build" / "kitchen" / "build"
+    build_dir.mkdir(parents=True)
+    outside = tmp_path / "outside.elf"
+    outside.write_bytes(b"x")
+    (build_dir / "kitchen.elf").symlink_to(outside)
+    write_storage_json(
+        tmp_path,
+        "kitchen.yaml",
+        firmware_bin_path=build_dir / "kitchen.bin",
+        overrides={"esp_platform": "esp32"},
+    )
     controller = firmware_controller_factory()
 
     with pytest.raises(CommandError) as excinfo:

@@ -94,6 +94,8 @@ _ARTIFACT_TYPES: dict[str, str] = {
     "firmware.uf2": "uf2",
     "firmware.elf": "elf",
 }
+# The download name of the ELF, whatever the build calls the file
+ELF_DOWNLOAD = "firmware.elf"
 
 
 async def get_binaries(controller: FirmwareController, *, configuration: str) -> list[dict]:
@@ -153,12 +155,12 @@ def collect_download_entries(
     # The `not any` guards against a future get_download_types that lists the
     # ELF, so it can't appear twice.
     elf = resolve_elf_path(storage)
-    if elf and elf.is_file() and not any(t["file"] == "firmware.elf" for t in downloads):
+    if elf and elf.is_file() and not any(t["file"] == ELF_DOWNLOAD for t in downloads):
         downloads.append(
             {
                 "title": "ELF (for debugging)",
                 "description": "Debug symbols for the ESP stack trace decoder.",
-                "file": "firmware.elf",
+                "file": ELF_DOWNLOAD,
             }
         )
     if (build_dir / _MCUBOOT_UPDATE_IMAGE).is_file() and not any(
@@ -175,8 +177,9 @@ def collect_download_entries(
     for entry in downloads:
         # A row the download would refuse (it resolves outside the build dir)
         # is not offered.
+        target = elf if entry["file"] == ELF_DOWNLOAD and elf else build_dir / entry["file"]
         try:
-            resolve_under_root(build_dir / entry["file"], build_dir)
+            resolve_under_root(target, build_dir)
         except PathEscapeError as err:
             _LOGGER.warning("Not listing %s: %s", entry["file"], err)
             continue
@@ -275,13 +278,17 @@ def _resolve_artifact_path(configuration: str, file: str) -> tuple[Path, str]:
         raise FileNotFoundError(msg)
 
     base_dir = storage.firmware_bin_path.parent.resolve()
-    path = resolve_under_root(base_dir / file, base_dir)
+    target = base_dir / file
+    if file == ELF_DOWNLOAD and (elf := resolve_elf_path(storage)) is not None:
+        # The ELF is offered under its PlatformIO name whatever the build calls it
+        target = elf
+    path = resolve_under_root(target, base_dir)
 
     if not path.is_file():
         msg = f"Binary not found: {file}"
         raise FileNotFoundError(msg)
 
-    download_name = re.sub(r"[^A-Za-z0-9._-]", "_", f"{storage.name}-{path.name}")
+    download_name = re.sub(r"[^A-Za-z0-9._-]", "_", f"{storage.name}-{Path(file).name}")
     return path, download_name
 
 

@@ -42,5 +42,5 @@ source:
   type: esphome-devices
   remote_id: Arlec-FL052HA-Security-Flood-Light
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Arlec-FL052HA-Security-Flood-Light/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: b171af82418e8f268d3fb457c00f7c0e252e44eac010ce6f778102ad1fcad81a

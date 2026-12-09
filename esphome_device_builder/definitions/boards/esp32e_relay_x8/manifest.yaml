@@ -111,5 +111,5 @@ source:
   type: esphome-devices
   remote_id: ESP32E-Relay-X8
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/ESP32E-Relay-X8/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: b32129130884012a296ff196e9a192c0395bab84549494ba0ddc80d5e30b0b35

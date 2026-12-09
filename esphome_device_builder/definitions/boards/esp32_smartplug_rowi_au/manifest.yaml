@@ -123,5 +123,5 @@ source:
   type: esphome-devices
   remote_id: ESP32-SmartPlug-Rowi-AU
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/ESP32-SmartPlug-Rowi-AU/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: d665c36df9a303e6d3fbb2c5c16ca6c34d5017303c29d0139a56baee3af96770

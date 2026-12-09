@@ -31,5 +31,5 @@ source:
   type: esphome-devices
   remote_id: Gelidus-Research-Presence-Sensor-1
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Gelidus-Research-Presence-Sensor-1/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 80eabf256461c5a79a55c88b0159c38693841b796ca681eb7ba1a06810f6bf56

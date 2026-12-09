@@ -77,7 +77,7 @@ from ...helpers.validated_config_cache import (
     find_validated_cache,
     member_name_for,
 )
-from .artifact_platforms import build_files_for_platform
+from .artifact_platforms import build_file_aliases_for_platform, build_files_for_platform
 
 if TYPE_CHECKING:
     from .peer_link_client import DownloadArtifactsResult
@@ -231,8 +231,8 @@ def _collect_pack_members(  # noqa: C901
     # ordering (BUILD_FILES list order) picks the canonical copy.
     seen_basenames: set[str] = set()
 
-    def _maybe_add(rel: str) -> None:
-        abs_path = build_path / rel
+    def _maybe_add(rel: str, src: str | None = None) -> None:
+        abs_path = build_path / (src or rel)
         if not abs_path.is_file():
             return
         basename = Path(rel).name
@@ -243,6 +243,8 @@ def _collect_pack_members(  # noqa: C901
 
     for template in build_files:
         _maybe_add(template.format(name=storage.name))
+    for source, alias in build_file_aliases_for_platform(target_platform):
+        _maybe_add(alias, source.format(name=storage.name))
 
     # Every file ``get_download_types`` lists for this platform
     # must travel too so the offloader's ``firmware/get_binaries``

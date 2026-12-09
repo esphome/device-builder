@@ -134,5 +134,5 @@ source:
   type: esphome-devices
   remote_id: Moes-IR-Thermostat-S16Pro
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Moes-IR-Thermostat-S16Pro/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 0257327d3f6be90c5f3f374b43e3446f2ad01d0931afac5d9e5bdbc177a8ebba

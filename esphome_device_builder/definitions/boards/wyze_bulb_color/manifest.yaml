@@ -88,5 +88,5 @@ source:
   type: esphome-devices
   remote_id: wyze-bulb-color
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/wyze-bulb-color/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 573858ac31e286c532feb2bba14f0c2e1f2e36c8c51d01a406a25c5b48e555f8

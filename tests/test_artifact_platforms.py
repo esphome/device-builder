@@ -153,10 +153,12 @@ def test_esp32_includes_factory_firmware_for_idf() -> None:
 
 
 def test_esp32_includes_native_idf_elf() -> None:
-    """Native-IDF emits build/firmware.elf; BUILD_FILES ships it for the ELF download."""
+    """Native-IDF emits build/<name>.elf; it is packed under that name and as build/firmware.elf."""
     rendered = [f.format(name="kitchen") for f in esp32.BUILD_FILES]
     assert ".pioenvs/kitchen/firmware.elf" in rendered
-    assert "build/firmware.elf" in rendered
+    assert "build/kitchen.elf" in rendered
+    assert "build/firmware.elf" not in rendered
+    assert ("build/{name}.elf", "build/firmware.elf") in esp32.BUILD_FILE_ALIASES
 
 
 def test_esp32_includes_native_idf_bootloader_set() -> None:

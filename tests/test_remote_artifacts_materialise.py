@@ -856,7 +856,7 @@ def test_materialise_native_idf_round_trip_without_pio_metadata(
         extra_build_files={
             "build/firmware.factory.bin": b"FACTORY",
             "build/firmware.ota.bin": b"OTA",
-            "build/firmware.elf": b"ELF",
+            "build/kitchen.elf": b"ELF",
             "build/bootloader/bootloader.bin": b"BOOT",
             "build/partition_table/partition-table.bin": b"PART",
             "build/ota_data_initial.bin": b"OTADATA",

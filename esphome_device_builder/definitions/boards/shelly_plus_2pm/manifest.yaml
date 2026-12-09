@@ -172,5 +172,5 @@ source:
   type: esphome-devices
   remote_id: Shelly-Plus-2PM
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Shelly-Plus-2PM/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 7e2ef23b286a4c658d50513e2676da46716b29dc2bce5a4cee7a09e7f500aab6
