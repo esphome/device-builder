@@ -22,6 +22,7 @@ from script.sync_components import (  # type: ignore[import-not-found]
     _UNHANDLED_RENAME_KEYS,
     MigrationRuleRow,
     SchemaHit,
+    _carry_retired_migration_rules,
     _classify_rename_pairs,
     _collect_channel_colors_fold,
     _collect_rename_keys,
@@ -810,6 +811,58 @@ def test_emit_keeps_the_committed_since_for_a_known_row(
         ("old", "2026.8.0b5", None),
         ("rp2040", "2026.7.0", "2027.7.0"),
     ]
+
+
+def _committed_row_payload(removed_in: str | None) -> bytes:
+    """Artifact bytes carrying the combination rule with *removed_in*."""
+    return orjson.dumps(
+        {
+            "rules": [
+                {
+                    "domain": "sensor",
+                    "kind": "platform_item_list_field",
+                    "list_key": "sources",
+                    "new": "coefficient",
+                    "old": "coeffecient",
+                    "platform": "combination",
+                    "removed_in": removed_in,
+                    "since": "2026.10.0b5",
+                }
+            ]
+        }
+    )
+
+
+@pytest.mark.parametrize("version", ["2026.12.0b2", "2026.12.0", "2026.12.0-dev", "2027.1.0"])
+def test_retired_committed_rule_is_carried_forward(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str
+) -> None:
+    out_path = _redirect_artifact(tmp_path, monkeypatch, _committed_row_payload("2026.12.0"))
+    _carry_retired_migration_rules(version)
+    assert _MIGRATION_RULES == {_COMBINATION_RULE_ROW: "2026.12.0"}
+    _emit_migration_rules_index(version)
+    (rule,) = orjson.loads(out_path.read_bytes())["rules"]
+    assert (rule["since"], rule["removed_in"]) == ("2026.10.0b5", "2026.12.0")
+
+
+@pytest.mark.parametrize(
+    ("removed_in", "version"), [("2026.12.0", "2026.11.2"), (None, "2027.1.0")]
+)
+def test_unretired_committed_rule_vanishing_fails_the_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, removed_in: str | None, version: str
+) -> None:
+    _redirect_artifact(tmp_path, monkeypatch, _committed_row_payload(removed_in))
+    with pytest.raises(SystemExit, match="coeffecient -> coefficient"):
+        _carry_retired_migration_rules(version)
+
+
+def test_rediscovered_committed_rule_keeps_the_sweep_value(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _redirect_artifact(tmp_path, monkeypatch, _committed_row_payload(None))
+    _MIGRATION_RULES[_COMBINATION_RULE_ROW] = "2026.12.0"
+    _carry_retired_migration_rules("2026.11.2")
+    assert _MIGRATION_RULES == {_COMBINATION_RULE_ROW: "2026.12.0"}
 
 
 def test_emit_writes_the_empty_steady_state(

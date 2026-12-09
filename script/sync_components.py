@@ -145,6 +145,7 @@ from esphome_device_builder.helpers.automation_keys import (  # noqa: E402
     is_trigger_key,
 )
 from esphome_device_builder.helpers.chips import normalize_chip_variant  # noqa: E402
+from esphome_device_builder.helpers.version_compat import release_line_at_least  # noqa: E402
 from esphome_device_builder.migration_rule_kinds import (  # noqa: E402
     MIGRATION_RULE_EXTRA_FIELDS,
 )
@@ -975,7 +976,7 @@ def main() -> int:
     _sweep_component_aliases()
     _fail_on_unhandled_renames()
     if not args.limit_component:
-        _fail_on_missing_channel_colors_rules(catalog)
+        _guard_migration_rules(catalog, version)
     _fail_on_unhandled_schema_shapes()
 
     # Collected (and guarded) before any emit so the abort below leaves
@@ -10051,15 +10052,71 @@ def _committed_channel_colors_platforms() -> set[tuple[str, str]]:
     return out
 
 
+def _guard_migration_rules(catalog: list[dict[str, Any]], esphome_version: str) -> None:
+    """Carry retired committed rules forward, then abort on any rule that went missing."""
+    _carry_retired_migration_rules(esphome_version)
+    _fail_on_missing_channel_colors_rules(catalog)
+
+
+def _carry_retired_migration_rules(esphome_version: str) -> None:
+    """
+    Keep committed rules this sweep no longer discovers, or abort.
+
+    A rule whose ``removed_in`` release line *esphome_version* has reached
+    is carried into ``_MIGRATION_RULES``; any other vanished rule fails.
+    """
+    vanished: list[MigrationRuleRow] = []
+    for row, (_since, removed_in) in _committed_migration_rule_windows().items():
+        if row in _MIGRATION_RULES:
+            continue
+        if removed_in is not None and release_line_at_least(
+            esphome_version, _version_release_line(removed_in)
+        ):
+            _MIGRATION_RULES[row] = removed_in
+            continue
+        vanished.append(row)
+    if vanished:
+        rows = "\n".join(
+            f"  {row.kind} {row.component or f'{row.domain}/{row.platform}'}: "
+            f"{row.old} -> {row.new}"
+            for row in sorted(vanished, key=lambda row: row.artifact_order)
+        )
+        raise SystemExit(
+            "committed migration rules were not rediscovered against esphome "
+            f"{esphome_version} before their removed_in release:\n"
+            f"{rows}\n"
+            "Fix the rename discovery, or delete the row from "
+            "migration_rules.index.json if upstream dropped the rename early."
+        )
+
+
+def _version_release_line(version: str) -> tuple[int, int]:
+    """``(year, month)`` of *version*; ``SystemExit`` when unparseable."""
+    match = re.match(r"(\d+)\.(\d+)", version)
+    if match is None:
+        raise SystemExit(f"migration_rules.index.json: malformed version {version!r}")
+    return int(match[1]), int(match[2])
+
+
 def _committed_migration_rule_since() -> dict[MigrationRuleRow, str]:
     """``since`` of every committed rule row, keyed like ``_MIGRATION_RULES``; ``SystemExit`` on a malformed row."""
-    out: dict[MigrationRuleRow, str] = {}
+    return {row: since for row, (since, _) in _committed_migration_rule_windows().items()}
+
+
+def _committed_migration_rule_windows() -> dict[MigrationRuleRow, tuple[str, str | None]]:
+    """``(since, removed_in)`` of every committed rule row; ``SystemExit`` on a malformed row."""
+    out: dict[MigrationRuleRow, tuple[str, str | None]] = {}
     for rule in _committed_migration_rules():
         fields = {name: rule.get(name, "") for name in MigrationRuleRow._fields}
         since = rule.get("since")
-        if not isinstance(since, str) or not all(isinstance(v, str) for v in fields.values()):
+        removed_in = rule.get("removed_in")
+        if (
+            not isinstance(since, str)
+            or not (removed_in is None or isinstance(removed_in, str))
+            or not all(isinstance(v, str) for v in fields.values())
+        ):
             raise SystemExit(f"migration_rules.index.json: malformed committed row {rule!r}")
-        out[MigrationRuleRow(**fields)] = since
+        out[MigrationRuleRow(**fields)] = (since, removed_in)
     return out
 
 
