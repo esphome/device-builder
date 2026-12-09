@@ -1143,12 +1143,6 @@ def test_fold_free_esphome_passes_the_missing_rules_guard(
             "malformed committed row",
             id="missing-since",
         ),
-        pytest.param(
-            b'{"rules": [{"kind": "component_key", "old": "a", "new": "b", '
-            b'"since": "2026.8.0", "removed_in": "soon"}]}',
-            "malformed committed row",
-            id="unparseable-removed-in",
-        ),
     ],
 )
 def test_unreadable_committed_artifact_fails_the_guard(

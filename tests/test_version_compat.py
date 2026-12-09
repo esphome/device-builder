@@ -12,6 +12,7 @@ from esphome_device_builder.helpers.version_compat import (
     major_versions_match,
     pinnable_version_key,
     release_line_at_least,
+    release_line_reached,
     version_at_least,
     version_satisfies_policy,
     versions_match_exactly,
@@ -37,6 +38,20 @@ from esphome_device_builder.helpers.version_compat import (
 def test_release_line_at_least(version: str, expected: bool) -> None:
     """The ``YYYY.MM`` line compare tolerates pre/dev suffixes; unparseable is a no."""
     assert release_line_at_least(version, (2026, 8)) is expected
+
+
+@pytest.mark.parametrize(
+    ("version", "minimum", "expected"),
+    [
+        pytest.param("2026.12.0b2", "2026.12.0", True, id="beta_of_the_line"),
+        pytest.param("2026.12.0-dev", "2026.12.0", True, id="dev_of_the_line"),
+        pytest.param("2027.1.0", "2026.12.0", True, id="later"),
+        pytest.param("2026.11.2", "2026.12.0", False, id="earlier"),
+        pytest.param("2026.12.0", "soon", False, id="unparseable_minimum"),
+    ],
+)
+def test_release_line_reached(version: str, minimum: str, expected: bool) -> None:
+    assert release_line_reached(version, minimum) is expected
 
 
 @pytest.mark.parametrize(

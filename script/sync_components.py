@@ -145,10 +145,7 @@ from esphome_device_builder.helpers.automation_keys import (  # noqa: E402
     is_trigger_key,
 )
 from esphome_device_builder.helpers.chips import normalize_chip_variant  # noqa: E402
-from esphome_device_builder.helpers.version_compat import (  # noqa: E402
-    release_line,
-    release_line_at_least,
-)
+from esphome_device_builder.helpers.version_compat import release_line_reached  # noqa: E402
 from esphome_device_builder.migration_rule_kinds import (  # noqa: E402
     MIGRATION_RULE_EXTRA_FIELDS,
 )
@@ -4527,7 +4524,7 @@ def _emit_migration_rules_index(esphome_version: str) -> None:
     against. Always written — empty is the steady state. Atomic
     temp-then-replace.
     """
-    committed_since = _committed_migration_rule_since()
+    committed = _committed_migration_rule_windows()
     rules = []
     for row, removed_in in sorted(
         _MIGRATION_RULES.items(), key=lambda item: item[0].artifact_order
@@ -4535,7 +4532,7 @@ def _emit_migration_rules_index(esphome_version: str) -> None:
         record: dict[str, str | None] = {"kind": row.kind, "old": row.old, "new": row.new}
         for name in MIGRATION_RULE_EXTRA_FIELDS[row.kind]:
             record[name] = getattr(row, name)
-        record["since"] = committed_since.get(row, esphome_version)
+        record["since"] = committed[row][0] if row in committed else esphome_version
         record["removed_in"] = removed_in
         rules.append(record)
     next_path = _MIGRATION_RULES_INDEX_FILE.with_suffix(".json.next")
@@ -10054,8 +10051,7 @@ def _carry_retired_migration_rules(esphome_version: str) -> None:
     for row, (_since, removed_in) in _committed_migration_rule_windows().items():
         if row in _MIGRATION_RULES:
             continue
-        removed_line = release_line(removed_in) if removed_in is not None else None
-        if removed_line is not None and release_line_at_least(esphome_version, removed_line):
+        if removed_in is not None and release_line_reached(esphome_version, removed_in):
             _MIGRATION_RULES[row] = removed_in
             continue
         vanished[row] = removed_in
@@ -10074,11 +10070,6 @@ def _carry_retired_migration_rules(esphome_version: str) -> None:
         )
 
 
-def _committed_migration_rule_since() -> dict[MigrationRuleRow, str]:
-    """``since`` of every committed rule row, keyed like ``_MIGRATION_RULES``; ``SystemExit`` on a malformed row."""
-    return {row: since for row, (since, _) in _committed_migration_rule_windows().items()}
-
-
 def _committed_migration_rule_windows() -> dict[MigrationRuleRow, tuple[str, str | None]]:
     """``(since, removed_in)`` of every committed rule row; ``SystemExit`` on a malformed row."""
     out: dict[MigrationRuleRow, tuple[str, str | None]] = {}
@@ -10088,9 +10079,7 @@ def _committed_migration_rule_windows() -> dict[MigrationRuleRow, tuple[str, str
         removed_in = rule.get("removed_in")
         if (
             not isinstance(since, str)
-            or not (
-                removed_in is None or (isinstance(removed_in, str) and release_line(removed_in))
-            )
+            or not isinstance(removed_in, str | None)
             or not all(isinstance(v, str) for v in fields.values())
         ):
             raise SystemExit(f"migration_rules.index.json: malformed committed row {rule!r}")
