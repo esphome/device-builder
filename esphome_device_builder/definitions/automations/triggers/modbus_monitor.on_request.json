@@ -1,0 +1,1 @@
+{"id":"modbus_monitor.on_request","name":"Modbus Monitor → On Request","description":"Runs for each request. See below.","docs_url":"https://esphome.io/components/modbus_monitor/#configuration-variables","applies_to":["modbus_monitor"],"is_device_level":false,"supports_list":false,"config_entries":[]}
