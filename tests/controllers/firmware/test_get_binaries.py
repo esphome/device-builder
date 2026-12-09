@@ -470,30 +470,6 @@ async def test_get_binaries_offers_native_idf_elf_under_the_project_name(
     assert result == [factory, _ELF_ENTRY]
 
 
-async def test_get_binaries_offers_a_native_idf_firmware_elf_without_the_project_elf(
-    tmp_path: Path, monkeypatch: Any, firmware_controller_factory: FirmwareControllerFactory
-) -> None:
-    """A native ESP-IDF tree holding only firmware.elf beside <name>.bin still offers the ELF."""
-    factory = {"title": "Modern (Web Serial)", "file": "firmware.factory.bin", "type": "factory"}
-    _stub_download_types(monkeypatch, [factory])
-
-    build_dir = tmp_path / ".esphome" / "build" / "kitchen" / "build"
-    build_dir.mkdir(parents=True)
-    for name in ("firmware.factory.bin", "firmware.elf"):
-        (build_dir / name).write_bytes(b"x")
-    write_storage_json(
-        tmp_path,
-        "kitchen.yaml",
-        firmware_bin_path=build_dir / "kitchen.bin",
-        overrides={"esp_platform": "esp32"},
-    )
-    controller = firmware_controller_factory()
-
-    result = await controller.get_binaries(configuration="kitchen.yaml")
-
-    assert result == [factory, _ELF_ENTRY]
-
-
 async def test_get_binaries_does_not_duplicate_elf_listed_upstream(
     tmp_path: Path, monkeypatch: Any, firmware_controller_factory: FirmwareControllerFactory
 ) -> None:

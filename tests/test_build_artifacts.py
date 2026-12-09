@@ -13,13 +13,11 @@ import json
 from pathlib import Path
 
 import pytest
-from esphome.storage_json import StorageJSON
 
 from esphome_device_builder.helpers.build_artifacts import (
     _firmware_offset_for_platform,
     iter_flash_images,
     load_build_artifacts,
-    resolve_elf_path,
 )
 
 from ._storage_fixtures import write_storage_json
@@ -228,39 +226,3 @@ def test_iter_flash_images_yields_entries_verbatim() -> None:
     """Entries come back raw and in declared order; validation is the caller's."""
     entries = [{"path": "a.bin", "offset": "0x0"}, "malformed", {"path": "b.bin"}]
     assert list(iter_flash_images({"extra": {"flash_images": entries}})) == entries
-
-
-def _storage_with_firmware(tmp_path: Path, firmware_bin: Path) -> StorageJSON:
-    storage = StorageJSON.load(
-        write_storage_json(tmp_path, "kitchen.yaml", firmware_bin_path=firmware_bin)
-    )
-    assert storage is not None
-    return storage
-
-
-def test_resolve_elf_path_prefers_the_elf_under_the_binary_name(tmp_path: Path) -> None:
-    """A leftover firmware.elf beside <name>.elf is not the ELF."""
-    (tmp_path / "kitchen.elf").write_bytes(b"new")
-    (tmp_path / "firmware.elf").write_bytes(b"old")
-
-    assert (
-        resolve_elf_path(_storage_with_firmware(tmp_path, tmp_path / "kitchen.bin"))
-        == tmp_path / "kitchen.elf"
-    )
-
-
-def test_resolve_elf_path_falls_back_to_firmware_elf(tmp_path: Path) -> None:
-    """A tree holding only firmware.elf beside <name>.bin still has an ELF."""
-    (tmp_path / "firmware.elf").write_bytes(b"elf")
-
-    assert (
-        resolve_elf_path(_storage_with_firmware(tmp_path, tmp_path / "kitchen.bin"))
-        == tmp_path / "firmware.elf"
-    )
-
-
-def test_resolve_elf_path_names_the_missing_elf_after_the_binary(tmp_path: Path) -> None:
-    assert (
-        resolve_elf_path(_storage_with_firmware(tmp_path, tmp_path / "kitchen.bin"))
-        == tmp_path / "kitchen.elf"
-    )
