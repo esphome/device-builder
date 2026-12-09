@@ -5,20 +5,22 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import deque
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ...helpers.ansi import plain_lines
-from ...helpers.api import CollectingClient, CommandError
+from ...helpers.api import CollectingClient
+from ...helpers.device_config import raise_device_not_found
 from ...mcp import prop
-from ...models import ErrorCode, StreamEvent
-from .tools import _CONFIGURATION, _TAIL_LINES, _call, _devices, _tool
+from ...models import StreamEvent
+from .tools import _CONFIGURATION, _PORT, _TAIL_LINES, _call, _devices, _tool
 
 if TYPE_CHECKING:
     from ...device_builder import DeviceBuilder
 
 # Most severe first, as the firmware's ESPHOME_LOG_LEVEL_* constants order them.
 LOG_LEVELS = ("ERROR", "WARN", "INFO", "CONFIG", "DEBUG", "VERBOSE", "VERY_VERBOSE")
-_LEVEL_LETTERS = dict(zip(("E", "W", "I", "C", "D", "V", "VV"), LOG_LEVELS, strict=True))
+_LEVEL_RANKS = {letter: rank for rank, letter in enumerate(("E", "W", "I", "C", "D", "V", "VV"))}
 _DEFAULT_DURATION = 8
 _MAX_DURATION = 300
 _CLI_TAIL = 20
@@ -45,7 +47,8 @@ class LogCollector(CollectingClient):
         self.cli: deque[str] = deque(maxlen=_CLI_TAIL)
         self.device_lines = 0
         self.matched = 0
-        self.full = asyncio.Event()
+        self.full = False
+        self.stop: Callable[[], Any] = lambda: None
         self._max_rank = LOG_LEVELS.index(level) if level else len(LOG_LEVELS)
         self._tags = {tag.casefold() for tag in tags} if tags else None
         self._max_lines = max_lines
@@ -54,7 +57,7 @@ class LogCollector(CollectingClient):
         if event != StreamEvent.OUTPUT:
             await super().send_event(message_id, event, data)
             return
-        if self.full.is_set():
+        if self.full:
             return
         (line,) = plain_lines([data])
         if (match := _DEVICE_LINE_RE.match(line)) is None:
@@ -62,14 +65,15 @@ class LogCollector(CollectingClient):
                 self.cli.append(line)
             return
         self.device_lines += 1
-        if LOG_LEVELS.index(_LEVEL_LETTERS[match["level"]]) > self._max_rank:
+        if _LEVEL_RANKS[match["level"]] > self._max_rank:
             return
         if self._tags is not None and match["tag"].casefold() not in self._tags:
             return
         self.matched += 1
         await super().send_event(message_id, event, line)
         if self._max_lines is not None and self.matched >= self._max_lines:
-            self.full.set()
+            self.full = True
+            self.stop()
 
 
 @_tool(
@@ -78,7 +82,7 @@ class LogCollector(CollectingClient):
     "or MQTT) for duration seconds, or until max_lines matching lines arrive, and return "
     "the last tail_lines of them. Filter by minimum level and by log tag, e.g. 'wifi' or "
     "'sensor'. Lines from the esphome CLI itself (connecting, errors) come back apart in "
-    "connection. The call takes up to duration seconds plus the CLI's start-up.",
+    "connection.",
     {
         "configuration": _CONFIGURATION,
         "duration": prop(
@@ -108,14 +112,14 @@ class LogCollector(CollectingClient):
             items=prop("string", "A log tag.", minLength=1),
             maxItems=_MAX_TAGS,
         ),
-        "port": prop("string", "'OTA' (default), a serial port, or an IP/hostname."),
+        "port": _PORT,
     },
     ("configuration",),
 )
 async def _get_logs(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     configuration = args["configuration"]
     if _devices(db).get_by_configuration(configuration) is None:
-        raise CommandError(ErrorCode.NOT_FOUND, f"Device not found: {configuration}")
+        raise_device_not_found(configuration)
     collector = LogCollector(
         args["tail_lines"],
         level=args.get("level"),
@@ -153,16 +157,15 @@ async def _capture(stream: Any, collector: LogCollector, duration: float) -> str
     A stream that fails before then re-raises its error.
     """
     run = asyncio.ensure_future(stream)
-    full = asyncio.ensure_future(collector.full.wait())
+    collector.stop = run.cancel
     try:
-        await asyncio.wait({run, full}, timeout=duration, return_when=asyncio.FIRST_COMPLETED)
+        await asyncio.wait({run}, timeout=duration)
     finally:
-        full.cancel()
         if not run.done():
             run.cancel()
             # The stream kills and reaps its subprocess on cancel; let it finish that.
             await asyncio.wait({run})
-    if collector.full.is_set():
+    if collector.full:
         return "max_lines"
     if run.cancelled():
         return "duration"

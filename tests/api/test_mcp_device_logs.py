@@ -40,7 +40,9 @@ class _LogsStub:
         for line in self.lines:
             await client.send_event(message_id, StreamEvent.OUTPUT, line)
         if self.code is not None:
-            await client.send_event(message_id, StreamEvent.RESULT, {"success": False, "code": 1})
+            await client.send_event(
+                message_id, StreamEvent.RESULT, {"success": self.code == 0, "code": self.code}
+            )
             return
         try:
             await asyncio.Event().wait()
@@ -57,7 +59,7 @@ def logs_db(mcp_db: McpStubDeviceBuilder) -> McpStubDeviceBuilder:
 
 def _header(line: str) -> str:
     """Return the ``[L][tag:n]`` part of a timestamped device line."""
-    return "]".join(line[14:].split("]")[:2]) + "]"
+    return "]".join(line.split("]")[1:3]) + "]"
 
 
 def _install(db: McpStubDeviceBuilder, stub: _LogsStub) -> _LogsStub:
@@ -125,9 +127,9 @@ async def test_get_logs_filters(
     arguments: dict[str, Any],
     expected: list[str],
 ) -> None:
-    _install(logs_db, _LogsStub(_LINES))
+    _install(logs_db, _LogsStub(_LINES, code=0))
     data = await mcp_call_json(
-        mcp_client, "get_logs", {"configuration": "kitchen.yaml", "duration": 1, **arguments}
+        mcp_client, "get_logs", {"configuration": "kitchen.yaml", **arguments}
     )
     assert [_header(line) for line in data["output"]] == expected
     assert data["matched"] == len(expected)
@@ -152,9 +154,9 @@ async def test_get_logs_max_lines_stops_early(
 async def test_get_logs_tail_lines_keeps_the_last(
     mcp_client: Any, logs_db: McpStubDeviceBuilder
 ) -> None:
-    _install(logs_db, _LogsStub(_LINES))
+    _install(logs_db, _LogsStub(_LINES, code=0))
     data = await mcp_call_json(
-        mcp_client, "get_logs", {"configuration": "kitchen.yaml", "duration": 1, "tail_lines": 2}
+        mcp_client, "get_logs", {"configuration": "kitchen.yaml", "tail_lines": 2}
     )
     assert data["output"] == [
         "[12:00:01.400][E][AirConditioner:200]: no reply",

@@ -82,6 +82,7 @@ _MAX_EDITS = 64
 _CONFIGURATION = prop(
     "string", "Device YAML filename, e.g. 'living-room.yaml' (from list_devices)."
 )
+_PORT = prop("string", "'OTA' (default), a serial port, or an IP/hostname.")
 _COMPONENT_ID = prop("string", "Catalog id, e.g. 'sensor.dht' or 'wifi'.")
 _JOB_ID = prop("string", "Firmware job id returned by compile or install.")
 _DEFAULT_TAIL_LINES = 50
@@ -369,7 +370,7 @@ async def _compile(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     "device runs whatever compiles, so read and validate the config first.",
     {
         "configuration": _CONFIGURATION,
-        "port": prop("string", "'OTA' (default), a serial port, or an IP/hostname."),
+        "port": _PORT,
     },
     ("configuration",),
 )
