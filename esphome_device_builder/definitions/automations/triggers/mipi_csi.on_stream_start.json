@@ -1,0 +1,1 @@
+{"id":"mipi_csi.on_stream_start","name":"Mipi Csi → On Stream Start","description":"An automation to perform when a client starts a continuous stream.","docs_url":"https://esphome.io/components/mipi_csi/#configuration-variables","applies_to":["mipi_csi"],"is_device_level":false,"supports_list":true,"config_entries":[]}
