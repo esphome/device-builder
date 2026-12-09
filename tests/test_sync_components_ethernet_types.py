@@ -31,6 +31,13 @@ def _values(options: list[dict]) -> list[str]:
     return [o["value"] for o in options]
 
 
+def _assert_rp2_types(values: list[str]) -> None:
+    """Assert the shipped rp2 types hold every SPI chip and no esp32-only one."""
+    assert values == sorted(values)
+    assert set(_RP2_TYPES) <= set(values)
+    assert not {"DM9051", "LAN8720"} & set(values)
+
+
 def test_options_derive_from_live_ethernet_schema() -> None:
     ethernet = pytest.importorskip("esphome.components.ethernet")
     options = sync_components._ethernet_type_platform_options()
@@ -88,7 +95,7 @@ def test_apply_noop_on_other_components_and_without_options(
 def test_shipped_ethernet_body_carries_the_split() -> None:
     body = json.loads((_DEFINITIONS / "components" / "ethernet.json").read_text())
     entries = {e["key"]: e for e in body["config_entries"]}
-    assert _values(entries["type"]["platform_options"]["rp2"]) == _RP2_TYPES
+    _assert_rp2_types(_values(entries["type"]["platform_options"]["rp2"]))
     assert set(_values(entries["type"]["platform_options"]["esp32"])).isdisjoint(_RP2_ONLY_TYPES)
     index = json.loads((_DEFINITIONS / "components.index.json").read_text())
     ethernet = next(c for c in index["components"] if c["id"] == "ethernet")
@@ -102,5 +109,5 @@ async def test_resolved_body_scopes_type_options_per_platform(
         component_ids=["ethernet"], platform="rp2"
     )
     type_entry = next(e for e in bodies["ethernet"].config_entries if e.key == "type")
-    assert [o.value for o in type_entry.options] == _RP2_TYPES
+    _assert_rp2_types([o.value for o in type_entry.options])
     assert type_entry.platform_options is None

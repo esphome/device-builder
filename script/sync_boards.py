@@ -1308,12 +1308,13 @@ def build_catalog() -> BoardCatalogResponse:
     _augment_libretiny_boards(catalog.boards)
     _augment_rp2040_boards(catalog.boards)
     _backfill_rp2040_wifi(catalog.boards)
-    _backfill_mcu(catalog.boards)
-    _augment_rp2040_onboard_ethernet_pins(catalog.boards)
     _augment_esp32_boards(catalog.boards)
     _backfill_esp32_engineering_sample(catalog.boards)
     _augment_esp8266_boards(catalog.boards)
     _augment_nrf52_boards(catalog.boards)
+    # After every pass that adds boards, so generated boards get their chip too.
+    _backfill_mcu(catalog.boards)
+    _augment_rp2040_onboard_ethernet_pins(catalog.boards)
     _fill_detached_esp32_pins(catalog.boards, occupancy)
     # Last pin-FILLING pass — a filler inserted after it would find its
     # empty-pin targets already claimed; the passes below only decorate.
