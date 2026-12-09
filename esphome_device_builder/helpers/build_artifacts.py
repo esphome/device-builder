@@ -325,9 +325,14 @@ def resolve_elf_path(storage: StorageJSON) -> Path | None:
 
     Beside the firmware binary under its name: ``firmware.elf`` next to
     PlatformIO's ``firmware.bin``, ``<name>.elf`` next to ESP-IDF's ``<name>.bin``.
+    A ``firmware.elf`` beside the binary stands in when that file is absent.
     """
     if storage.firmware_bin_path is None:
         return None
     # Through Path(): the sidecar types the field loosely, so the join off it
     # would be Any and every caller would silently lose the return type.
-    return Path(storage.firmware_bin_path).with_suffix(".elf")
+    elf = Path(storage.firmware_bin_path).with_suffix(".elf")
+    if elf.is_file():
+        return elf
+    legacy = elf.with_name("firmware.elf")
+    return legacy if legacy.is_file() else elf
