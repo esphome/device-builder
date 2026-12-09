@@ -748,6 +748,15 @@ def _tar_member_names(tarball: bytes) -> list[str]:
         return tar.getnames()
 
 
+def _tar_members(tarball: bytes) -> dict[str, bytes]:
+    members: dict[str, bytes] = {}
+    with tarfile.open(fileobj=io.BytesIO(tarball), mode="r:gz") as tar:
+        for member in tar.getmembers():
+            if (fh := tar.extractfile(member)) is not None:
+                members[member.name] = fh.read()
+    return members
+
+
 def test_pack_build_artifacts_ships_metadata_and_per_platform_build_tree(
     tmp_path: Path,
 ) -> None:
@@ -922,19 +931,26 @@ def test_pack_build_artifacts_native_idf_omits_pio_metadata(tmp_path: Path) -> N
     assert "build/kitchen.elf" in names
 
 
-def test_pack_build_artifacts_native_idf_packs_both_elf_names(tmp_path: Path) -> None:
-    """build/<name>.elf and build/firmware.elf have different basenames, so both travel."""
-    _write_receiver_state(
-        tmp_path,
-        toolchain="esp-idf",
-        extra_build_files={"build/kitchen.elf": b"ELF", "build/firmware.elf": b"ELF"},
-    )
+@pytest.mark.parametrize(
+    "extra_build_files",
+    [
+        pytest.param({"build/kitchen.elf": b"ELF"}, id="no_legacy_copy"),
+        pytest.param(
+            {"build/kitchen.elf": b"ELF", "build/firmware.elf": b"STALE"}, id="stale_copy"
+        ),
+    ],
+)
+def test_pack_build_artifacts_native_idf_packs_the_elf_under_both_names(
+    tmp_path: Path, extra_build_files: dict[str, bytes]
+) -> None:
+    """The packed build/firmware.elf is this build's ELF, whatever the tree holds by that name."""
+    _write_receiver_state(tmp_path, toolchain="esp-idf", extra_build_files=extra_build_files)
 
     packed = pack_build_artifacts("kitchen.yaml")
 
-    names = _tar_member_names(packed.tarball)
-    assert "build/kitchen.elf" in names
-    assert "build/firmware.elf" in names
+    members = _tar_members(packed.tarball)
+    assert members["build/kitchen.elf"] == b"ELF"
+    assert members["build/firmware.elf"] == b"ELF"
 
 
 def test_pack_build_artifacts_native_arduino_packs_idedata_without_pio_ini(

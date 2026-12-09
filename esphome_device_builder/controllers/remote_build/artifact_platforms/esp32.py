@@ -26,9 +26,6 @@ BUILD_FILES: tuple[str, ...] = (
     "build/firmware.factory.bin",
     "build/{name}.bin",
     "build/{name}.elf",
-    # The ELF under the name older ESPHome copied it to, so an offloader
-    # that still looks for that name gets one.
-    "build/firmware.elf",
     # Native counterparts of the PIO bootloader/partition trio above.
     # ``esphome upload --bootloader`` / ``--partition-table`` read the
     # first two on an esp-idf-toolchain build; ``ota_data_initial.bin``
@@ -37,3 +34,8 @@ BUILD_FILES: tuple[str, ...] = (
     "build/partition_table/partition-table.bin",
     "build/ota_data_initial.bin",
 )
+
+# ``(source, alias)`` pairs: the source is packed a second time under the
+# alias, so an offloader that still looks for ``firmware.elf`` gets this
+# build's ELF rather than none or a stale copy left in the tree.
+BUILD_FILE_ALIASES: tuple[tuple[str, str], ...] = (("build/{name}.elf", "build/firmware.elf"),)
