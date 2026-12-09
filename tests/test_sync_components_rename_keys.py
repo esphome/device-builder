@@ -22,6 +22,7 @@ from script.sync_components import (  # type: ignore[import-not-found]
     _UNHANDLED_RENAME_KEYS,
     MigrationRuleRow,
     SchemaHit,
+    _carry_retired_migration_rules,
     _classify_rename_pairs,
     _collect_channel_colors_fold,
     _collect_rename_keys,
@@ -812,6 +813,80 @@ def test_emit_keeps_the_committed_since_for_a_known_row(
     ]
 
 
+def _committed_row_payload(removed_in: str | None) -> bytes:
+    """Artifact bytes carrying the combination rule with *removed_in*."""
+    return orjson.dumps(
+        {
+            "rules": [
+                {
+                    "domain": "sensor",
+                    "kind": "platform_item_list_field",
+                    "list_key": "sources",
+                    "new": "coefficient",
+                    "old": "coeffecient",
+                    "platform": "combination",
+                    "removed_in": removed_in,
+                    "since": "2026.10.0b5",
+                }
+            ]
+        }
+    )
+
+
+@pytest.mark.parametrize("version", ["2026.12.0b2", "2026.12.0", "2026.12.0-dev", "2027.1.0"])
+def test_retired_committed_rule_is_carried_forward(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str
+) -> None:
+    out_path = _redirect_artifact(tmp_path, monkeypatch, _committed_row_payload("2026.12.0"))
+    _carry_retired_migration_rules(version)
+    assert _MIGRATION_RULES == {_COMBINATION_RULE_ROW: "2026.12.0"}
+    _emit_migration_rules_index(version)
+    (rule,) = orjson.loads(out_path.read_bytes())["rules"]
+    assert (rule["since"], rule["removed_in"]) == ("2026.10.0b5", "2026.12.0")
+
+
+@pytest.mark.parametrize(
+    ("removed_in", "version"), [("2026.12.0", "2026.11.2"), (None, "2027.1.0")]
+)
+def test_unretired_committed_rule_vanishing_fails_the_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, removed_in: str | None, version: str
+) -> None:
+    _redirect_artifact(tmp_path, monkeypatch, _committed_row_payload(removed_in))
+    with pytest.raises(SystemExit, match="coeffecient -> coefficient"):
+        _carry_retired_migration_rules(version)
+
+
+def test_vanished_channel_colors_row_fails_before_retirement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One platform's fold row disappearing aborts even while a sibling row survives."""
+    rows = [
+        {
+            "kind": "platform_channel_colors",
+            "old": "rgb_order",
+            "new": "channel_colors",
+            "domain": "light",
+            "platform": platform,
+            "since": "2026.12.0",
+            "removed_in": "2027.6.0",
+        }
+        for platform in ("esp32_rmt_led_strip", "rp2040_pio_led_strip")
+    ]
+    _redirect_artifact(tmp_path, monkeypatch, orjson.dumps({"rules": rows}))
+    _MIGRATION_RULES[_LED_STRIP_RULE_ROW] = "2027.6.0"
+    with pytest.raises(SystemExit, match=r"rp2040_pio_led_strip.*removed_in 2027\.6\.0"):
+        _carry_retired_migration_rules("2027.1.0")
+
+
+def test_rediscovered_committed_rule_keeps_the_sweep_value(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _redirect_artifact(tmp_path, monkeypatch, _committed_row_payload(None))
+    _MIGRATION_RULES[_COMBINATION_RULE_ROW] = "2026.12.0"
+    _carry_retired_migration_rules("2026.11.2")
+    assert _MIGRATION_RULES == {_COMBINATION_RULE_ROW: "2026.12.0"}
+
+
 def test_emit_writes_the_empty_steady_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1042,42 +1117,10 @@ def test_missing_channel_colors_rules_fail_a_fold_capable_sync(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(sync_components, "_installed_esphome_has_channel_colors_fold", lambda: True)
-    monkeypatch.setattr(sync_components, "_committed_channel_colors_platforms", set)
     with pytest.raises(SystemExit, match="platform_channel_colors"):
         sync_components._fail_on_missing_channel_colors_rules([])
     _MIGRATION_RULES[_LED_STRIP_RULE_ROW] = None
     sync_components._fail_on_missing_channel_colors_rules([])
-
-
-def test_vanished_committed_rule_fails_per_platform(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """One platform's row disappearing must abort even while sibling rows survive."""
-    monkeypatch.setattr(sync_components, "_installed_esphome_has_channel_colors_fold", lambda: True)
-    monkeypatch.setattr(
-        sync_components,
-        "_committed_channel_colors_platforms",
-        lambda: {("light", "esp32_rmt_led_strip"), ("light", "rp2040_pio_led_strip")},
-    )
-    _MIGRATION_RULES[_LED_STRIP_RULE_ROW] = None
-    with pytest.raises(SystemExit, match="rp2040_pio_led_strip"):
-        sync_components._fail_on_missing_channel_colors_rules([])
-
-
-def test_stale_committed_rules_fail_the_missing_rules_guard(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Committed rows absent from the sweep abort the sync."""
-    monkeypatch.setattr(
-        sync_components, "_installed_esphome_has_channel_colors_fold", lambda: False
-    )
-    monkeypatch.setattr(
-        sync_components,
-        "_committed_channel_colors_platforms",
-        lambda: {("light", "esp32_rmt_led_strip")},
-    )
-    with pytest.raises(SystemExit, match="esp32_rmt_led_strip"):
-        sync_components._fail_on_missing_channel_colors_rules([])
 
 
 def test_fold_free_esphome_passes_the_missing_rules_guard(
@@ -1086,7 +1129,6 @@ def test_fold_free_esphome_passes_the_missing_rules_guard(
     monkeypatch.setattr(
         sync_components, "_installed_esphome_has_channel_colors_fold", lambda: False
     )
-    monkeypatch.setattr(sync_components, "_committed_channel_colors_platforms", set)
     sync_components._fail_on_missing_channel_colors_rules([])
 
 
@@ -1097,9 +1139,9 @@ def test_fold_free_esphome_passes_the_missing_rules_guard(
         pytest.param(b"[]", "rules", id="wrong-shape"),
         pytest.param(b'{"rules": ["bare"]}', "non-mapping", id="non-mapping-row"),
         pytest.param(
-            b'{"rules": [{"kind": "platform_channel_colors", "domain": "light"}]}',
-            "missing domain/platform",
-            id="missing-field",
+            b'{"rules": [{"kind": "component_key", "old": "a", "new": "b"}]}',
+            "malformed committed row",
+            id="missing-since",
         ),
     ],
 )
@@ -1111,7 +1153,7 @@ def test_unreadable_committed_artifact_fails_the_guard(
     bad.write_bytes(payload)
     monkeypatch.setattr(sync_components, "_MIGRATION_RULES_INDEX_FILE", bad)
     with pytest.raises(SystemExit, match=match):
-        sync_components._committed_channel_colors_platforms()
+        sync_components._committed_migration_rule_windows()
 
 
 def test_catalog_capable_platform_without_a_rule_fails_the_guard(
@@ -1119,7 +1161,6 @@ def test_catalog_capable_platform_without_a_rule_fails_the_guard(
 ) -> None:
     """A built catalog entry carrying both fold keys expects an emitted rule."""
     monkeypatch.setattr(sync_components, "_installed_esphome_has_channel_colors_fold", lambda: True)
-    monkeypatch.setattr(sync_components, "_committed_channel_colors_platforms", set)
     catalog = [
         {
             "id": "light.esp32_rmt_led_strip",
@@ -1139,7 +1180,6 @@ def test_acknowledged_fold_platform_does_not_wedge_the_guard(
 ) -> None:
     """A bespoke-acknowledged platform's catalog keys must not demand a rule row."""
     monkeypatch.setattr(sync_components, "_installed_esphome_has_channel_colors_fold", lambda: True)
-    monkeypatch.setattr(sync_components, "_committed_channel_colors_platforms", set)
     monkeypatch.setattr(sync_components, "_HANDLED_CHANNEL_COLORS", {"weird_strip"})
     catalog = [
         {
@@ -1163,13 +1203,12 @@ def _committed_catalog_fold_platforms() -> list[str]:
     )
 
 
-def test_committed_artifact_platforms_read_the_real_artifact() -> None:
-    """The shipped artifact parses; rows are well-formed pairs."""
-    pairs = sync_components._committed_channel_colors_platforms()
-    if not pairs:
-        pytest.skip("shipped artifact predates the channel_colors fold rules")
-    for domain, platform in pairs:
-        assert domain and platform
+def test_committed_artifact_reads_the_real_artifact() -> None:
+    """The shipped artifact parses into well-formed rows."""
+    windows = sync_components._committed_migration_rule_windows()
+    assert windows
+    for row in windows:
+        assert row.kind in sync_components.MIGRATION_RULE_EXTRA_FIELDS
 
 
 @pytest.mark.parametrize("platform", _committed_catalog_fold_platforms())

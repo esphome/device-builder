@@ -1227,11 +1227,12 @@ def test_multi_edit_bespoke_rules_report_only_the_edits_made(
     assert [(c.scope, c.old, c.new) for c in result.changes] == expected
 
 
+@pytest.mark.parametrize("version", ["2027.2.0b1", "2027.2.0", "2027.2.0-dev"])
 def test_change_is_required_once_the_install_drops_the_old_spelling(
-    generated_rules: RuleSetter,
+    generated_rules: RuleSetter, version: str
 ) -> None:
     generated_rules(_GATED_VOC_RULE)
-    result = render_migrations(_SGP4X_YAML, "2027.2.0")
+    result = render_migrations(_SGP4X_YAML, version)
     assert result is not None
     assert result.changes[0].required is True
 
