@@ -65,5 +65,5 @@ source:
   type: esphome-devices
   remote_id: Sinilink-XY-WFUSB-USB-Switch-Relay
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Sinilink-XY-WFUSB-USB-Switch-Relay/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 7df574f2097b9ea9afabd1372f525c4be48aea5d6234453b0c7bde098f13b85a

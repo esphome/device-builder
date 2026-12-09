@@ -56,5 +56,5 @@ source:
   type: esphome-devices
   remote_id: TESLA-EDM-01AA-EU
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/TESLA-EDM-01AA-EU/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: a38e8115b751a9595e2f55f5f66d96057ef1708ff2241caec46690d783e51033

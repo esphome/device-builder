@@ -137,5 +137,5 @@ source:
   type: esphome-devices
   remote_id: RZTK-Smart-LED-3-USB-RGB-SCW-WB-CB003
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/RZTK-Smart-LED-3-USB-RGB-SCW-WB-CB003/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 111490fc1fda0de0a3ed9797c0fd2f7a6528c81c12661b28daf86a6381a846c1

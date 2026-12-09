@@ -28,7 +28,7 @@ from esphome.const import __version__ as _installed_esphome_version
 from ..definitions import MigrationRule, load_migration_rules_index
 from ..models.automations import MigrationChange, YamlDiff
 from .channel_colors import fold_channel_colors_value
-from .version_compat import is_pep440_version, version_at_least
+from .version_compat import is_pep440_version, release_line_reached, version_at_least
 from .yaml import (
     _split_value_and_comment,
     _strip_yaml_quotes,
@@ -191,7 +191,7 @@ def _legacy_key_re(key: str) -> re.Pattern[str]:
 
 def _stamp_required(change: MigrationChange, esphome_version: str) -> MigrationChange:
     """Flag *change* required once *esphome_version* has dropped the old spelling."""
-    if change.removed_in is None or not version_at_least(esphome_version, change.removed_in):
+    if change.removed_in is None or not release_line_reached(esphome_version, change.removed_in):
         return change
     return replace(change, required=True)
 

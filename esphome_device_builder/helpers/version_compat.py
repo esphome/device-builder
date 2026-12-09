@@ -164,6 +164,12 @@ def release_line_at_least(version: str, minimum: tuple[int, int]) -> bool:
     return line is not None and line >= minimum
 
 
+def release_line_reached(version: str, minimum: str) -> bool:
+    """Whether *version* is on or past *minimum*'s ``YYYY.MM`` release line; unparseable is no."""
+    floor = _release_line(minimum)
+    return floor is not None and release_line_at_least(version, floor)
+
+
 def version_at_least(version: str, minimum: str) -> bool:
     """
     Whether *version* is at or past *minimum*.

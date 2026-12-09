@@ -125,5 +125,5 @@ source:
   type: esphome-devices
   remote_id: M5Stack-Core2-V1.1
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/M5Stack-Core2-V1.1/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: f37b7c06e4e7b664c56bd6ac923f8a0176c069d14051653168dc2448a0237a5d

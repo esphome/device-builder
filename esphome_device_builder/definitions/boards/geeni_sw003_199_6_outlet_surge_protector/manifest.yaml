@@ -102,5 +102,5 @@ source:
   type: esphome-devices
   remote_id: Geeni-SW003-199-6-Outlet-Surge-Protector
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Geeni-SW003-199-6-Outlet-Surge-Protector/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: d43ca3472d05183e2c58a69eed43aeb23b366923ceb14deff24419c050f961df

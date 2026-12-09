@@ -36,5 +36,5 @@ source:
   type: esphome-devices
   remote_id: Waveshare-ESP32S3-Matrix
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Waveshare-ESP32S3-Matrix/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: a625f1034c4edcd3b46d7d0b57a65347a58e609fdd3d7294c09ec94eae094ff0

@@ -42,5 +42,5 @@ source:
   type: esphome-devices
   remote_id: Treatlife-DS01C
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Treatlife-DS01C/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: fdffa2378bb12619d027f106ade75ff4179a01fd11ea515af87db90ddd243ccc

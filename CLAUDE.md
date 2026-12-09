@@ -488,7 +488,12 @@ against legacy behaviour before assuming the simpler version suffices.
   rule whose `since` is newer than the installed esphome
   (`version_compat.version_at_least`), so the nudge never proposes a
   spelling the user's esphome rejects (a 2026.7 install must not be
-  offered `channel_colors`). Bespoke rules carry the same pair
+  offered `channel_colors`). A committed rule outlives upstream's
+  removal: once the synced esphome reaches its `removed_in` release
+  line the rename no longer exists to discover, so the sync carries the
+  row forward (`_carry_retired_migration_rules`; that is when the fix
+  is `required`), and a committed rule that vanishes earlier fails the
+  sync. Bespoke rules carry the same pair
   hard-coded on their `MigrationChange`. The
   frontend's migrate nudge drives the
   one-click whole-file update; new migrations extend the artifact or

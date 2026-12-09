@@ -176,5 +176,5 @@ source:
   type: esphome-devices
   remote_id: Petkit-Fresh-Element-Solo-Pet-Feeder
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Petkit-Fresh-Element-Solo-Pet-Feeder/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: c35c5bbe258d03e0a17e1237fb164cfb2464c354aad475936377f6491c21c5e7

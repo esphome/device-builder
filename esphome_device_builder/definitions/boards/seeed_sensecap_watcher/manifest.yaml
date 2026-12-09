@@ -1,0 +1,192 @@
+id: seeed_sensecap_watcher
+name: Seeed SenseCAP Watcher (W1-A)
+description: Imported from devices.esphome.io — see linked docs for community notes.
+esphome:
+  platform: esp32
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  framework: esp-idf
+  logger_hardware_uart: UART0
+hardware:
+  connectivity:
+  - wifi
+  - bluetooth
+images:
+- https://raw.githubusercontent.com/esphome/devices.esphome.io/main/src/docs/devices/Seeed-SenseCAP-Watcher/seeed-sensecap-watcher.webp
+pins:
+- gpio: 1
+  available: false
+  occupied_by: lcd_spi
+- gpio: 7
+  available: false
+  occupied_by: lcd_spi
+- gpio: 8
+  available: false
+  occupied_by: backlight_pwm
+- gpio: 9
+  available: false
+  occupied_by: lcd_spi
+- gpio: 13
+  available: false
+  occupied_by: lcd_spi
+- gpio: 14
+  available: false
+  occupied_by: lcd_spi
+- gpio: 38
+  available: false
+  occupied_by: touch_i2c
+- gpio: 39
+  available: false
+  occupied_by: touch_i2c
+- gpio: 47
+  available: false
+  occupied_by: main_i2c
+- gpio: 48
+  available: false
+  occupied_by: main_i2c
+docs_url: https://devices.esphome.io/devices/Seeed-SenseCAP-Watcher/
+featured_components:
+- id: touch_i2c
+  component_id: i2c
+  fields:
+    sda:
+      value: 39
+      locked: true
+    scl:
+      value: 38
+      locked: true
+    frequency: 400kHz
+    id:
+      value: touch_i2c
+      locked: true
+- id: lcd_spi
+  component_id: spi
+  fields:
+    interface: spi3
+    type: quad
+    clk_pin:
+      value: 7
+      locked: true
+    data_pins:
+      value:
+      - 9
+      - 1
+      - 14
+      - 13
+      locked: true
+    id:
+      value: lcd_spi
+      locked: true
+- id: main_i2c
+  component_id: i2c
+  fields:
+    sda:
+      value: 47
+      locked: true
+    scl:
+      value: 48
+      locked: true
+    frequency: 400kHz
+    id:
+      value: main_i2c
+      locked: true
+- id: io_expander
+  component_id: tca9555
+  fields:
+    address: 33
+    id:
+      value: io_expander
+      locked: true
+    i2c_id:
+      value: main_i2c
+      locked: true
+  requires:
+  - main_i2c
+- id: onboard_psram
+  component_id: psram
+  name: PSRAM
+  fields:
+    mode: octal
+    speed: 80MHz
+- id: watcher_display
+  component_id: display.mipi_spi
+  fields:
+    model: SEEED-SENSECAP-WATCHER
+    update_interval: never
+    auto_clear_enabled: false
+    id: watcher_display
+    spi_id:
+      value: lcd_spi
+      locked: true
+  requires:
+  - onboard_psram
+  - lcd_spi
+- id: backlight
+  component_id: light.monochromatic
+  fields:
+    restore_mode: ALWAYS_ON
+    default_transition_length: 250ms
+    entity_category: config
+    output: backlight_pwm
+    id: backlight
+    name: Backlight
+  requires:
+  - onboard_psram
+- id: backlight_pwm
+  component_id: output.ledc
+  fields:
+    pin:
+      value: 8
+      locked: true
+    id: backlight_pwm
+- id: system_power_hold
+  component_id: switch.gpio
+  fields:
+    pin:
+      value:
+        tca9555: io_expander
+        number: 10
+        mode: OUTPUT
+      locked: true
+    restore_mode: ALWAYS_ON
+    internal: true
+    id: system_power_hold
+    name: system_power_hold
+  requires:
+  - main_i2c
+  - io_expander
+- id: lcd_power
+  component_id: switch.gpio
+  fields:
+    pin:
+      value:
+        tca9555: io_expander
+        number: 9
+        mode: OUTPUT
+      locked: true
+    restore_mode: ALWAYS_ON
+    internal: true
+    id: lcd_power
+    name: lcd_power
+  requires:
+  - main_i2c
+  - io_expander
+featured_bundles:
+- id: backlight_setup
+  name: Backlight (full setup)
+  component_ids:
+  - onboard_psram
+  - backlight_pwm
+  - backlight
+- id: watcher_touch_setup
+  name: watcher_touch (full setup)
+  component_ids:
+  - onboard_psram
+  - lcd_spi
+  - watcher_display
+source:
+  type: esphome-devices
+  remote_id: Seeed-SenseCAP-Watcher
+  upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Seeed-SenseCAP-Watcher/index.md
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  content_hash: 554ad38bc5805ef3640819ddaa121307dfa1bfea3c39ae17b2ec50c4a4460a67

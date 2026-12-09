@@ -154,5 +154,5 @@ source:
   type: esphome-devices
   remote_id: Shelly-EM-Gen3
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Shelly-EM-Gen3/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: b32b65da1111017e12267084fca82250c48d59289f0079da9af2da21bd8bac7d
