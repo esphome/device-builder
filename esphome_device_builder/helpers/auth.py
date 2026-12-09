@@ -339,6 +339,8 @@ def parse_basic_auth(authorization: str) -> tuple[str, str] | None:
 # every page load from its networking process, and WebKit shows its native
 # Basic-auth sheet for a challenged icon fetch, covering the SPA login page.
 # The SPA catch-all 404s the .png names; anything else there is the shell.
+# The prefix is undelimited to cover the -precomposed/-NxN variants, so
+# never register a gated route under /apple-touch-icon.
 _PUBLIC_PATHS = frozenset(
     {
         "/",

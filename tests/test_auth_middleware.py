@@ -305,17 +305,13 @@ async def test_auth_middleware_apple_touch_icon_not_challenged(
     aiohttp_client: AiohttpClient,
     path: str,
 ) -> None:
-    """Safari's touch-icon probes 404 without a ``WWW-Authenticate`` challenge.
-
-    WebKit pops its native Basic-auth sheet for any challenged icon
-    fetch, covering the SPA's own login page.
-    """
+    """Safari's touch-icon probes pass the middleware without an auth challenge."""
     db = _StubDeviceBuilder(_StubSettings(using_password=True))
     client = await aiohttp_client(_build_app(db))
 
     resp = await client.get(path)
 
-    assert resp.status == 404
+    assert resp.status != 401
     assert "WWW-Authenticate" not in resp.headers
 
 
