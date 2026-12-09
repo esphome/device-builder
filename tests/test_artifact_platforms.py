@@ -153,10 +153,10 @@ def test_esp32_includes_factory_firmware_for_idf() -> None:
 
 
 def test_esp32_includes_native_idf_elf() -> None:
-    """Native-IDF emits build/<name>.elf; BUILD_FILES ships it for the ELF download."""
+    """Native-IDF ships build/<name>.elf first, then the firmware.elf older ESPHome wrote."""
     rendered = [f.format(name="kitchen") for f in esp32.BUILD_FILES]
     assert ".pioenvs/kitchen/firmware.elf" in rendered
-    assert "build/kitchen.elf" in rendered
+    assert rendered.index("build/kitchen.elf") < rendered.index("build/firmware.elf")
 
 
 def test_esp32_includes_native_idf_bootloader_set() -> None:

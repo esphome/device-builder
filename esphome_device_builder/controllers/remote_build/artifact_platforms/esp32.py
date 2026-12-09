@@ -26,6 +26,9 @@ BUILD_FILES: tuple[str, ...] = (
     "build/firmware.factory.bin",
     "build/{name}.bin",
     "build/{name}.elf",
+    # The ELF under the name older ESPHome copied it to, so an offloader
+    # that still looks for that name gets one.
+    "build/firmware.elf",
     # Native counterparts of the PIO bootloader/partition trio above.
     # ``esphome upload --bootloader`` / ``--partition-table`` read the
     # first two on an esp-idf-toolchain build; ``ota_data_initial.bin``

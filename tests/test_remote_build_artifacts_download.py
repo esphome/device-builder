@@ -922,6 +922,21 @@ def test_pack_build_artifacts_native_idf_omits_pio_metadata(tmp_path: Path) -> N
     assert "build/kitchen.elf" in names
 
 
+def test_pack_build_artifacts_native_idf_packs_both_elf_names(tmp_path: Path) -> None:
+    """build/<name>.elf and build/firmware.elf have different basenames, so both travel."""
+    _write_receiver_state(
+        tmp_path,
+        toolchain="esp-idf",
+        extra_build_files={"build/kitchen.elf": b"ELF", "build/firmware.elf": b"ELF"},
+    )
+
+    packed = pack_build_artifacts("kitchen.yaml")
+
+    names = _tar_member_names(packed.tarball)
+    assert "build/kitchen.elf" in names
+    assert "build/firmware.elf" in names
+
+
 def test_pack_build_artifacts_native_arduino_packs_idedata_without_pio_ini(
     tmp_path: Path,
 ) -> None:
