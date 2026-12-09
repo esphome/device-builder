@@ -90,5 +90,5 @@ source:
   type: esphome-devices
   remote_id: Teckin-SS42
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Teckin-SS42/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 15bd580619b2fc5b4b22175d53924c869bb8c0db2e53a2120669da1d0761a3b9

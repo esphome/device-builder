@@ -54,5 +54,5 @@ source:
   type: esphome-devices
   remote_id: ESP-12F-Relay-X2
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/ESP-12F-Relay-X2/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: bce91f0e018979562c734e0bc8fc20cd6012f7f55831bc08179d3fc3cc247707

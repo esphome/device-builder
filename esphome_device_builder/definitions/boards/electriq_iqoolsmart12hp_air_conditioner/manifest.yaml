@@ -77,5 +77,5 @@ source:
   type: esphome-devices
   remote_id: Electriq-IQoolsmart12hp-air-conditioner
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Electriq-IQoolsmart12hp-air-conditioner/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: d9ffd8072434ce2a2743089215cfe12d2677b19517a7b128cc0912c57af3ef7d

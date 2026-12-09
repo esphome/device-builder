@@ -78,5 +78,5 @@ source:
   type: esphome-devices
   remote_id: Nous-L1t
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Nous-L1t/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 60a164972a6253e5eba552c07ce7eacfe926f65884d3497a363b40c2cd79dc4c

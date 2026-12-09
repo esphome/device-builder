@@ -779,5 +779,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-B16M
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-B16M/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: b5813c8f84ab35c876ca5b86bd6990bfcdbf98aac0fd48ffb3a59cb2a3f05275

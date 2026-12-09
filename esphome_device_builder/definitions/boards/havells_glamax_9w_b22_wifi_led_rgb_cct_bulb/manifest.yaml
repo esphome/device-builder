@@ -98,5 +98,5 @@ source:
   type: esphome-devices
   remote_id: Havells-Glamax-9W-B22-WiFi-LED-RGB-CCT-Bulb
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Havells-Glamax-9W-B22-WiFi-LED-RGB-CCT-Bulb/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: 3f26fae085108e4a25d0c677e866c2d90b14cc9001e9af68e68cf163a8a4cb43

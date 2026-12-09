@@ -54,5 +54,5 @@ source:
   type: esphome-devices
   remote_id: Sonoff-S60TPF
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Sonoff-S60TPF/index.md
-  upstream_revision: ba4bf13117180ea73f133f52529bf0003e4e788c
+  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
   content_hash: b9e6d57c92b4fe51ef0b958b79e54e49a3a0f32edf6e13b899b5b8e44bc9eee8
