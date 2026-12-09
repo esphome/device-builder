@@ -9,6 +9,7 @@ from aiohttp import web
 from ...constants import __version__
 from ...helpers.auth import reject_untrusted_browser_request
 from ...mcp import McpServer
+from . import device_logs  # noqa: F401  # registers get_logs
 from .tools import TOOLS
 
 if TYPE_CHECKING:
