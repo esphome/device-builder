@@ -145,7 +145,10 @@ from esphome_device_builder.helpers.automation_keys import (  # noqa: E402
     is_trigger_key,
 )
 from esphome_device_builder.helpers.chips import normalize_chip_variant  # noqa: E402
-from esphome_device_builder.helpers.version_compat import release_line_at_least  # noqa: E402
+from esphome_device_builder.helpers.version_compat import (  # noqa: E402
+    release_line,
+    release_line_at_least,
+)
 from esphome_device_builder.migration_rule_kinds import (  # noqa: E402
     MIGRATION_RULE_EXTRA_FIELDS,
 )
@@ -9973,27 +9976,29 @@ def _fail_on_missing_channel_colors_rules(catalog: list[dict[str, Any]]) -> None
     """
     Abort when the channel-colors fold's rules would silently vanish.
 
-    Fires per platform when the committed artifact or the built
-    *catalog* (any platform carrying both ``rgb_order`` and
-    ``channel_colors``) expects a rule this sweep didn't emit, and when
-    esphome ships the fold but detection emitted nothing.
+    Fires per platform when the built *catalog* (any platform carrying
+    both ``rgb_order`` and ``channel_colors``) expects a rule this sweep
+    didn't emit, and when esphome ships the fold but detection emitted
+    nothing.
     """
     emitted = {
         (row.domain, row.platform)
         for row in _MIGRATION_RULES
         if row.kind == "platform_channel_colors"
     }
-    expected = _committed_channel_colors_platforms() | _catalog_channel_colors_platforms(catalog)
     # An acknowledged bespoke fold emits no rule; its catalog keys must
     # not wedge the sync.
-    expected = {(d, p) for d, p in expected if p not in _HANDLED_CHANNEL_COLORS}
+    expected = {
+        (d, p)
+        for d, p in _catalog_channel_colors_platforms(catalog)
+        if p not in _HANDLED_CHANNEL_COLORS
+    }
     missing = expected - emitted
     if missing:
         rows = "\n".join(f"  {domain}: {platform}" for domain, platform in sorted(missing))
         raise SystemExit(
-            "platform_channel_colors rules expected from the committed "
-            "migration_rules.index.json or the built catalog were not "
-            "emitted:\n"
+            "platform_channel_colors rules expected from the built catalog "
+            "were not emitted:\n"
             f"{rows}\n"
             "Fix the fold detection, acknowledge a bespoke-handled platform "
             "in _HANDLED_CHANNEL_COLORS, or remove the fold machinery if "
@@ -10032,26 +10037,6 @@ def _installed_esphome_has_channel_colors_fold() -> bool:
     return hasattr(light, "migrate_channel_colors")
 
 
-def _committed_channel_colors_platforms() -> set[tuple[str, str]]:
-    """
-    ``(domain, platform)`` pairs of the committed ``platform_channel_colors`` rows.
-
-    Raises ``SystemExit`` on an unreadable or malformed artifact.
-    """
-    out: set[tuple[str, str]] = set()
-    for rule in _committed_migration_rules():
-        if rule.get("kind") != "platform_channel_colors":
-            continue
-        domain = rule.get("domain")
-        platform = rule.get("platform")
-        if not (isinstance(domain, str) and domain and isinstance(platform, str) and platform):
-            raise SystemExit(
-                "migration_rules.index.json: platform_channel_colors row missing domain/platform"
-            )
-        out.add((domain, platform))
-    return out
-
-
 def _guard_migration_rules(catalog: list[dict[str, Any]], esphome_version: str) -> None:
     """Carry retired committed rules forward, then abort on any rule that went missing."""
     _carry_retired_migration_rules(esphome_version)
@@ -10065,37 +10050,28 @@ def _carry_retired_migration_rules(esphome_version: str) -> None:
     A rule whose ``removed_in`` release line *esphome_version* has reached
     is carried into ``_MIGRATION_RULES``; any other vanished rule fails.
     """
-    vanished: list[MigrationRuleRow] = []
+    vanished: dict[MigrationRuleRow, str | None] = {}
     for row, (_since, removed_in) in _committed_migration_rule_windows().items():
         if row in _MIGRATION_RULES:
             continue
-        if removed_in is not None and release_line_at_least(
-            esphome_version, _version_release_line(removed_in)
-        ):
+        removed_line = release_line(removed_in) if removed_in is not None else None
+        if removed_line is not None and release_line_at_least(esphome_version, removed_line):
             _MIGRATION_RULES[row] = removed_in
             continue
-        vanished.append(row)
+        vanished[row] = removed_in
     if vanished:
         rows = "\n".join(
             f"  {row.kind} {row.component or f'{row.domain}/{row.platform}'}: "
-            f"{row.old} -> {row.new}"
-            for row in sorted(vanished, key=lambda row: row.artifact_order)
+            f"{row.old} -> {row.new} (removed_in {removed_in or 'none'})"
+            for row, removed_in in sorted(vanished.items(), key=lambda i: i[0].artifact_order)
         )
         raise SystemExit(
-            "committed migration rules were not rediscovered against esphome "
-            f"{esphome_version} before their removed_in release:\n"
+            f"committed migration rules vanished against esphome {esphome_version} "
+            "before retirement:\n"
             f"{rows}\n"
             "Fix the rename discovery, or delete the row from "
             "migration_rules.index.json if upstream dropped the rename early."
         )
-
-
-def _version_release_line(version: str) -> tuple[int, int]:
-    """``(year, month)`` of *version*; ``SystemExit`` when unparseable."""
-    match = re.match(r"(\d+)\.(\d+)", version)
-    if match is None:
-        raise SystemExit(f"migration_rules.index.json: malformed version {version!r}")
-    return int(match[1]), int(match[2])
 
 
 def _committed_migration_rule_since() -> dict[MigrationRuleRow, str]:
@@ -10112,7 +10088,9 @@ def _committed_migration_rule_windows() -> dict[MigrationRuleRow, tuple[str, str
         removed_in = rule.get("removed_in")
         if (
             not isinstance(since, str)
-            or not (removed_in is None or isinstance(removed_in, str))
+            or not (
+                removed_in is None or (isinstance(removed_in, str) and release_line(removed_in))
+            )
             or not all(isinstance(v, str) for v in fields.values())
         ):
             raise SystemExit(f"migration_rules.index.json: malformed committed row {rule!r}")
