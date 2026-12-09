@@ -1134,6 +1134,40 @@ def test_build_automations_drops_platform_twins_of_domain_level_triggers(
     assert "rotary_encoder.sensor.on_clockwise" in ids
 
 
+def test_build_automations_links_undocumented_triggers_to_their_component(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """An undocumented trigger links its component's docs page; a documented one keeps its own."""
+    monkeypatch.setattr(sync_components, "_live_trigger_singles", lambda top_key: frozenset())
+    schema_dir = _write_schema(tmp_path, "lvgl.json", {"lvgl": _trigger_section("on_idle")})
+    _write_schema(
+        tmp_path,
+        "remote_receiver.json",
+        {
+            "remote_receiver": _trigger_section(
+                "on_nec",
+                "Fires. *See also: [Remote](https://esphome.io/components/remote_receiver/#automations)*",
+            )
+        },
+    )
+    _write_schema(tmp_path, "beken_irda.json", {"beken_irda": _trigger_section("on_nec")})
+    result = sync_components.build_automations(
+        restrictive_references=set(),
+        schema_dir=schema_dir,
+        component_ids=set(),
+        component_docs={
+            "lvgl": "https://esphome.io/components/lvgl/",
+            "remote_receiver": "https://esphome.io/components/remote_receiver/",
+        },
+    )
+    urls = {t["id"]: t["docs_url"] for t in result["triggers"]}
+    assert urls["lvgl.on_idle"] == "https://esphome.io/components/lvgl/"
+    assert urls["remote_receiver.on_nec"] == (
+        "https://esphome.io/components/remote_receiver/#automations"
+    )
+    assert urls["beken_irda.on_nec"] == sync_components._CORE_AUTOMATION_DOCS
+
+
 def test_build_automations_keeps_platform_trigger_with_its_own_params(
     tmp_path: Path, monkeypatch
 ) -> None:
