@@ -916,35 +916,7 @@ def main() -> int:
     # Mute that noise; genuine import failures still log at ERROR.
     logging.getLogger("esphome.loader").setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(
-        description=(
-            "Generate components.index.json + per-id body files under "
-            "definitions/components/ from ESPHome's pre-built schema bundle."
-        ),
-    )
-    parser.add_argument(
-        "--version",
-        help="ESPHome release tag to use (e.g. '2026.4.3'). Defaults to the latest GitHub release.",
-    )
-    parser.add_argument(
-        "--include-prereleases",
-        action="store_true",
-        help="When auto-selecting the latest release, also consider prereleases.",
-    )
-    parser.add_argument(
-        "--clean",
-        action="store_true",
-        help="Wipe cached schemas and docs-derived caches before fetching.",
-    )
-    parser.add_argument(
-        "--limit-component",
-        action="append",
-        default=[],
-        help="If given, only emit catalog entries for the listed component "
-        "ids (e.g. ``--limit-component dht --limit-component wifi``). "
-        "For local debugging.",
-    )
-    args = parser.parse_args()
+    args = _parse_args()
 
     if args.clean:
         _clean_caches()
@@ -1023,7 +995,7 @@ def main() -> int:
             len(automations["light_effects"]),
         )
         # Guards the automations emit; components are already on disk.
-        _fail_on_unhandled_schema_shapes()
+        _guard_automations(automations, allow_dropped_triggers=args.allow_dropped_triggers)
         _emit_split_automations_catalog(automations, version)
     else:
         _LOGGER.warning(
@@ -1063,6 +1035,45 @@ def main() -> int:
             _MIGRATION_RULES_INDEX_FILE,
         )
     return 0
+
+
+def _parse_args() -> argparse.Namespace:
+    """Parse the sync's command line."""
+    parser = argparse.ArgumentParser(
+        description=(
+            "Generate components.index.json + per-id body files under "
+            "definitions/components/ from ESPHome's pre-built schema bundle."
+        ),
+    )
+    parser.add_argument(
+        "--version",
+        help="ESPHome release tag to use (e.g. '2026.4.3'). Defaults to the latest GitHub release.",
+    )
+    parser.add_argument(
+        "--include-prereleases",
+        action="store_true",
+        help="When auto-selecting the latest release, also consider prereleases.",
+    )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="Wipe cached schemas and docs-derived caches before fetching.",
+    )
+    parser.add_argument(
+        "--limit-component",
+        action="append",
+        default=[],
+        help="If given, only emit catalog entries for the listed component "
+        "ids (e.g. ``--limit-component dht --limit-component wifi``). "
+        "For local debugging.",
+    )
+    parser.add_argument(
+        "--allow-dropped-triggers",
+        action="store_true",
+        help="Let a committed trigger the installed esphome still accepts drop from the "
+        "catalog, for a run that removes one on purpose.",
+    )
+    return parser.parse_args()
 
 
 # ---------------------------------------------------------------------------
@@ -10089,17 +10100,22 @@ def _committed_migration_rule_windows() -> dict[MigrationRuleRow, tuple[str, str
 
 def _committed_migration_rules() -> list[dict[str, Any]]:
     """Read the committed artifact's rule rows; ``SystemExit`` when unreadable or malformed."""
+    return _committed_artifact_rows(_MIGRATION_RULES_INDEX_FILE, "rules")
+
+
+def _committed_artifact_rows(path: Path, key: str) -> list[dict[str, Any]]:
+    """Read the committed artifact's *key* rows; ``SystemExit`` when unreadable or malformed."""
     try:
-        payload = orjson.loads(_MIGRATION_RULES_INDEX_FILE.read_bytes())
+        payload = orjson.loads(path.read_bytes())
     except (OSError, orjson.JSONDecodeError) as exc:
-        raise SystemExit(f"migration_rules.index.json unreadable: {exc}") from exc
-    rules = payload.get("rules") if isinstance(payload, dict) else None
-    if not isinstance(rules, list):
-        raise SystemExit("migration_rules.index.json: payload must be {'rules': [...]}")
-    for rule in rules:
-        if not isinstance(rule, dict):
-            raise SystemExit("migration_rules.index.json: non-mapping rule row")
-    return rules
+        raise SystemExit(f"{path.name} unreadable: {exc}") from exc
+    rows = payload.get(key) if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        raise SystemExit(f"{path.name}: payload must be {{'{key}': [...]}}")
+    for row in rows:
+        if not isinstance(row, dict):
+            raise SystemExit(f"{path.name}: non-mapping {key} row")
+    return rows
 
 
 def _fail_on_unhandled_repr_keys() -> None:
@@ -11940,12 +11956,12 @@ def _extract_triggers_from_section(
             cvs, _inherited = _merge_extends_config_vars(inner, schema_dir)
         else:
             cvs = (inner or {}).get("config_vars") or {}
-        for key, raw in cvs.items():
+        for key, value in cvs.items():
             # Action-fields (``set_action``, ``open_action``, ``*_mode``) are
             # ``type: trigger`` in the schema too, but the component performs
             # them on command — they're edited as component action-list fields,
             # not event triggers. Only ``on_*`` keys are real trigger hooks.
-            if not isinstance(raw, dict) or raw.get("type") != "trigger" or not is_trigger_key(key):
+            if not is_trigger_key(key) or (raw := _trigger_field(value, schema_dir)) is None:
                 continue
             docs = clean_docs(raw.get("docs"))
             param_entries, _accepts, _cond_gate = _extract_automation_param_schema(
@@ -11978,6 +11994,58 @@ def _extract_triggers_from_section(
                 }
             )
     return out
+
+
+def _guard_automations(automations: dict[str, list[dict]], *, allow_dropped_triggers: bool) -> None:
+    """Abort before the automations emit on an unhandled shape or a dropped live trigger."""
+    _fail_on_unhandled_schema_shapes()
+    if not allow_dropped_triggers:
+        _fail_on_vanished_live_triggers(automations["triggers"])
+
+
+def _fail_on_vanished_live_triggers(triggers: list[dict]) -> None:
+    """Abort when a committed trigger the installed esphome still accepts was not emitted."""
+    emitted = {trigger["id"] for trigger in triggers}
+    vanished = []
+    for trigger in _committed_artifact_rows(_AUTOMATIONS_INDEX_FILE, "triggers"):
+        trigger_id = trigger.get("id")
+        if not isinstance(trigger_id, str) or trigger_id in emitted:
+            continue
+        top_key, _, key = trigger_id.rpartition(".")
+        if any(live == key for live, _single in _live_trigger_singles(top_key or "esphome")):
+            vanished.append(trigger_id)
+    if vanished:
+        rows = "\n".join(f"  {trigger_id}" for trigger_id in sorted(vanished))
+        raise SystemExit(
+            "committed triggers the installed esphome still accepts were not emitted:\n"
+            f"{rows}\n"
+            "Teach _extract_triggers_from_section the new schema shape, or rerun with "
+            "--allow-dropped-triggers if the drop is deliberate."
+        )
+
+
+def _trigger_field(raw: Any, schema_dir: Path) -> dict | None:
+    """
+    Return *raw* as a ``type: trigger`` field, peeling an extends-only wrapper.
+
+    A wrapper (``sun``'s ``on_sunrise`` extending
+    ``sun.ELEVATION_AUTOMATIONS_SCHEMA``) yields its trigger base with the
+    wrapper's own docs; ``None`` when *raw* is no trigger.
+    """
+    if not isinstance(raw, dict):
+        return None
+    if raw.get("type") == "trigger":
+        return raw
+    inner = raw.get("schema")
+    if raw.get("type") != "schema" or not isinstance(inner, dict) or inner.get("config_vars"):
+        return None
+    refs = inner.get("extends") or []
+    if len(refs) != 1:
+        return None
+    base = _lookup_schema_ref(refs[0], schema_dir)
+    if base is None or base.get("type") != "trigger":
+        return None
+    return {**base, "docs": raw.get("docs") or base.get("docs")}
 
 
 def _extract_automation_param_schema(
