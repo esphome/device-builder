@@ -335,6 +335,10 @@ def parse_basic_auth(authorization: str) -> tuple[str, str] | None:
 # /version is public so the upstream Docker image's HEALTHCHECK
 # (curl --fail .../version) keeps passing when a password is set; it
 # exposes only the esphome version, matching the legacy dashboard.
+# /apple-touch-icon* is public like /favicon.ico: Safari fetches these on
+# every page load from its networking process, and WebKit shows its native
+# Basic-auth sheet for a challenged icon fetch, covering the SPA login page.
+# The SPA catch-all 404s the .png names; anything else there is the shell.
 _PUBLIC_PATHS = frozenset(
     {
         "/",
@@ -346,7 +350,7 @@ _PUBLIC_PATHS = frozenset(
         "/api/devices/import_bundle",
     }
 )
-_PUBLIC_PREFIXES = ("/assets/", "/boards/images/")
+_PUBLIC_PREFIXES = ("/assets/", "/boards/images/", "/apple-touch-icon")
 
 # Content-hash segment in a frontend bundle filename (app.<hash>.js,
 # chunks, vendors, .js.map / .js.LICENSE.txt sidecars). These load from the
