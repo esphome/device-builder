@@ -983,6 +983,7 @@ def main() -> int:
             schema_dir=schema_dir,
             component_ids=component_ids,
             restrictive_references=_restrictive_references(catalog),
+            component_docs={c["id"]: c["docs_url"] for c in catalog if c.get("docs_url")},
             registry_groups=_collect_automation_registry_groups(),
             registry_refined=registry_refined,
             registry_ranges=_collect_automation_field_ranges(),
@@ -10979,6 +10980,7 @@ def build_automations(  # noqa: C901
     schema_dir: Path,
     component_ids: set[str],
     restrictive_references: set[tuple[str, str]],
+    component_docs: Mapping[str, str] | None = None,
     registry_groups: dict[str, dict[str, list[dict[str, Any]]]] | None = None,
     registry_refined: dict[str, dict[str, dict[tuple[str, ...], RefinedType]]] | None = None,
     registry_ranges: dict[str, dict[str, dict[tuple[str, ...], tuple[int | float, int | float]]]]
@@ -11119,8 +11121,10 @@ def build_automations(  # noqa: C901
         registry_ranges or {},
         registry_groups or {},
     )
+    triggers = _drop_platform_trigger_twins(_dedupe_by_id(triggers))
+    _link_undocumented_triggers(triggers, component_docs or {})
     automations = {
-        "triggers": _drop_platform_trigger_twins(_dedupe_by_id(triggers)),
+        "triggers": triggers,
         "actions": actions,
         "conditions": conditions,
         "light_effects": effects,
@@ -12140,6 +12144,19 @@ def _drop_platform_trigger_twins(triggers: list[dict]) -> list[dict]:
         )
 
     return [t for t in triggers if not is_twin(t)]
+
+
+def _link_undocumented_triggers(triggers: list[dict], component_docs: Mapping[str, str]) -> None:
+    """Point each trigger with no docs of its own at its component's docs page, in place."""
+    for trigger in triggers:
+        if (
+            trigger["description"]
+            or trigger["docs_url"] != _CORE_AUTOMATION_DOCS
+            or len(trigger["applies_to"]) != 1
+        ):
+            continue
+        if url := component_docs.get(trigger["applies_to"][0]):
+            trigger["docs_url"] = url
 
 
 def _dedupe_by_id(entries: list[dict]) -> list[dict]:
