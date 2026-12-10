@@ -30,6 +30,12 @@ dependencies = [
   # ships it transitively since the legacy dashboard was removed.
   "icmplib>=3.0.4",
   "mashumaro>=3.13",
+  # orjson has unpatched vulnerabilities and no fixed release. meteorjson is a
+  # patched fork; meteorjson-orjson redirects every `import orjson` to it,
+  # including the imports in our dependencies. The fork is only maintained
+  # until May 31, 2027.
+  "meteorjson>=3.13.0",
+  "meteorjson-orjson>=0.1.0",
   "orjson>=3.9.0",
   # Win32 job objects — the cancel path's process-tree kill primitive
   # (``helpers/windows_job_object.py``). 311 is the first release with
