@@ -8,6 +8,7 @@ import pytest
 from aiohttp import web
 from pytest_aiohttp.plugin import AiohttpClient
 
+from esphome_device_builder.helpers import json as json_helpers
 from esphome_device_builder.helpers.json import (
     cors_middleware,
     dumps,
@@ -224,3 +225,8 @@ async def test_cors_middleware_attaches_headers_to_handler_error_response(
     assert await resp.text() == "boom"
     assert resp.headers["Access-Control-Allow-Origin"] == origin
     assert resp.headers["Vary"] == "Origin"
+
+
+def test_orjson_import_resolves_to_meteorjson() -> None:
+    """``import orjson`` in the json helpers loads the patched meteorjson fork."""
+    assert json_helpers.orjson.__name__ == "meteorjson"
