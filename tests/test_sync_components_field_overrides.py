@@ -13,12 +13,15 @@ can't quietly regress to ``type=string``.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import orjson
 
 from script.sync_components import (  # type: ignore[import-not-found]
     _BAUD_RATE_OPTIONS,
     _FIELD_OVERRIDES,
     _OUTPUT_BODIES_DIR,
+    _convert_config_vars,
 )
 
 
@@ -195,3 +198,18 @@ def test_shipped_catalog_web_server_version_is_main_form() -> None:
     version = next(e for e in body["config_entries"] if e["key"] == "version")
     assert not version.get("advanced")
     assert [o["value"] for o in version["options"]] == ["1", "2", "3"]
+
+
+def test_i2s_microphone_does_not_require_a_microphone_source(tmp_path: Path) -> None:
+    """The I²S platform provides a microphone; other components can consume it."""
+    schema = {
+        "config_vars": {
+            "microphone": {"key": "Required", "type": "string"},
+            "adc_type": {"key": "Required", "type": "string"},
+        }
+    }
+    platform = _convert_config_vars(schema, tmp_path, component_id="microphone.i2s_audio")
+    consumer = _convert_config_vars(schema, tmp_path, component_id="voice_assistant")
+
+    assert {field["key"] for field in platform} == {"adc_type"}
+    assert {field["key"] for field in consumer} == {"adc_type", "microphone"}

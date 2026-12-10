@@ -501,8 +501,10 @@ def test_ethernet_clk_override_required_on_main_form(schema_dir: Path) -> None:
 def test_top_level_typed_applies_component_overrides(
     schema_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Deprecated-field filtering and field overrides key on the component id."""
-    monkeypatch.setattr(sc, "_DEPRECATED_FIELDS", sc._DEPRECATED_FIELDS | {("widget", "legacy")})
+    """Component-field filtering and field overrides key on the component id."""
+    monkeypatch.setattr(
+        sc, "_SKIP_COMPONENT_FIELDS", sc._SKIP_COMPONENT_FIELDS | {("widget", "legacy")}
+    )
     monkeypatch.setitem(sc._FIELD_OVERRIDES, ("widget", "mode"), {"advanced": True})
     section = _typed_section(
         {
