@@ -82,6 +82,7 @@ featured_components:
     pin:
       value:
         number: 1
+        inverted: true
       locked: true
     id:
       value: opto_input_1
@@ -95,6 +96,7 @@ featured_components:
     pin:
       value:
         number: 2
+        inverted: true
       locked: true
     id:
       value: opto_input_2
@@ -108,6 +110,7 @@ featured_components:
     pin:
       value:
         number: 3
+        inverted: true
       locked: true
     id:
       value: opto_input_3
@@ -121,11 +124,76 @@ featured_components:
     pin:
       value:
         number: 15
+        inverted: true
       locked: true
     id:
       value: opto_input_4
     name:
       value: IN4 Opto
+- id: user_button
+  component_id: binary_sensor.gpio
+  name: User Button
+  description: Onboard user button BUT1 (active LOW).
+  fields:
+    pin:
+      value:
+        number: 9
+        inverted: true
+        mode:
+          input: true
+          pullup: true
+      locked: true
+    id:
+      value: user_button
+    name:
+      value: User Button
+- id: bus_uext_i2c
+  component_id: i2c
+  name: UEXT I2C
+  description: I2C bus on the UEXT1/UEXT2 connectors.
+  fields:
+    sda:
+      value: 6
+      locked: true
+    scl:
+      value: 7
+      locked: true
+    scan: true
+    id:
+      value: bus_uext_i2c
+      locked: true
+- id: bus_uext_spi
+  component_id: spi
+  name: UEXT SPI
+  description: SPI bus on the UEXT1/UEXT2 connectors (CS on GPIO21).
+  fields:
+    clk_pin:
+      value: 19
+      locked: true
+    mosi_pin:
+      value: 18
+      locked: true
+    miso_pin:
+      value: 20
+      locked: true
+    id:
+      value: bus_uext_spi
+      locked: true
+- id: bus_uext_uart
+  component_id: uart
+  name: UEXT UART
+  description: UART on the UEXT1/UEXT2 connectors.
+  fields:
+    tx_pin:
+      value: 5
+      locked: true
+    rx_pin:
+      value: 4
+      locked: true
+    baud_rate: 9600
+    id:
+      value: bus_uext_uart
+      locked: true
 pins:
 - gpio: 0
   label: GPIO0
@@ -152,16 +220,18 @@ pins:
   - adc
   - pwm
   - strapping
+  - uart_rx
   available: null
-  notes: ADC1_CH4 — strapping pin
+  notes: ADC1_CH4 — strapping pin — UEXT RX
 - gpio: 5
   label: GPIO5
   features:
   - adc
   - pwm
   - strapping
+  - uart_tx
   available: null
-  notes: ADC1_CH5 — strapping pin
+  notes: ADC1_CH5 — strapping pin — UEXT TX
 - gpio: 6
   label: GPIO6
   features:
@@ -169,14 +239,14 @@ pins:
   - pwm
   - i2c_sda
   available: null
-  notes: ADC1_CH6 — default I2C SDA
+  notes: ADC1_CH6 — UEXT I2C SDA
 - gpio: 7
   label: GPIO7
   features:
   - pwm
   - i2c_scl
   available: null
-  notes: Default I2C SCL
+  notes: UEXT I2C SCL
 - gpio: 8
   label: GPIO8
   available: false
@@ -237,22 +307,29 @@ pins:
   label: GPIO18
   features:
   - pwm
+  - spi_mosi
   available: null
+  notes: UEXT SPI MOSI
 - gpio: 19
   label: GPIO19
   features:
   - pwm
+  - spi_clk
   available: null
+  notes: UEXT SPI CLK
 - gpio: 20
   label: GPIO20
   features:
   - pwm
+  - spi_miso
   available: null
+  notes: UEXT SPI MISO
 - gpio: 21
   label: GPIO21
   features:
   - pwm
   available: null
+  notes: UEXT SPI CS
 - gpio: 22
   label: GPIO22
   available: false
