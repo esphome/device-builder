@@ -201,7 +201,7 @@ pins:
   - adc
   - pwm
   available: null
-  notes: ADC1_CH0
+  notes: ADC1_CH0 — EXT1 pin 5 (free GPIO)
 - gpio: 1
   label: GPIO1
   available: false
@@ -239,24 +239,24 @@ pins:
   - pwm
   - i2c_sda
   available: null
-  notes: ADC1_CH6 — UEXT I2C SDA
+  notes: ADC1_CH6 — UEXT I2C SDA (onboard 2.2k pull-up)
 - gpio: 7
   label: GPIO7
   features:
   - pwm
   - i2c_scl
   available: null
-  notes: UEXT I2C SCL
+  notes: UEXT I2C SCL (onboard 2.2k pull-up)
 - gpio: 8
   label: GPIO8
   available: false
   occupied_by: User LED
-  notes: Strapping pin
+  notes: Strapping pin — also on EXT1 pin 6
 - gpio: 9
   label: GPIO9
   available: false
   occupied_by: User button (BUT1)
-  notes: Strapping pin (boot mode select)
+  notes: Strapping pin (boot mode select) — also on EXT1 pin 7
 - gpio: 10
   label: GPIO10
   available: false
@@ -295,14 +295,14 @@ pins:
   - pwm
   - uart_tx
   available: null
-  notes: Default UART0 TX
+  notes: Default UART0 TX (debug/logger) — EXT1 pin 8, ESP-PROG1
 - gpio: 17
   label: GPIO17
   features:
   - pwm
   - uart_rx
   available: null
-  notes: Default UART0 RX
+  notes: Default UART0 RX (debug/logger) — EXT1 pin 9, ESP-PROG1
 - gpio: 18
   label: GPIO18
   features:
