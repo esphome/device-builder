@@ -296,14 +296,40 @@ def test_clean_job_skips_full_refresh_but_pokes_build_size(tmp_path: Path) -> No
     controller._build_size.request.assert_called_once_with("kitchen.yaml")
 
 
-def test_reset_build_env_does_not_schedule_refresh(tmp_path: Path) -> None:
-    """RESET_BUILD_ENV has no per-device configuration to refresh."""
+def test_local_reset_build_env_sweeps_every_build_size(tmp_path: Path) -> None:
+    """A completed local RESET_BUILD_ENV queues the fleet-wide build-size sweep."""
     controller, captured = _make_controller(tmp_path)
     job = _job(JobType.RESET_BUILD_ENV, JobStatus.COMPLETED, configuration="")
 
     controller._on_firmware_job_completed(Event(EventType.JOB_COMPLETED, {"job": job}))
 
     assert captured == []
+    controller._build_size.enqueue_stale_fleet.assert_called_once_with()
+    controller._db.create_background_task.assert_called_once()
+    controller._build_size.request.assert_not_called()
+
+
+def test_remote_reset_build_env_skips_the_build_size_sweep(tmp_path: Path) -> None:
+    """A RESET_BUILD_ENV that ran on a paired server leaves the local build sizes alone."""
+    controller, captured = _make_controller(tmp_path)
+    job = _job(JobType.RESET_BUILD_ENV, JobStatus.COMPLETED, configuration="")
+    job.source = JobSource.REMOTE
+
+    controller._on_firmware_job_completed(Event(EventType.JOB_COMPLETED, {"job": job}))
+
+    assert captured == []
+    controller._build_size.enqueue_stale_fleet.assert_not_called()
+    controller._db.create_background_task.assert_not_called()
+
+
+def test_failed_reset_build_env_skips_the_build_size_sweep(tmp_path: Path) -> None:
+    """A RESET_BUILD_ENV that did not complete queues no sweep."""
+    controller, _ = _make_controller(tmp_path)
+    job = _job(JobType.RESET_BUILD_ENV, JobStatus.FAILED, configuration="")
+
+    controller._on_firmware_job_completed(Event(EventType.JOB_COMPLETED, {"job": job}))
+
+    controller._build_size.enqueue_stale_fleet.assert_not_called()
 
 
 def test_receiver_side_remote_build_job_skips_refresh(tmp_path: Path) -> None:
@@ -325,7 +351,7 @@ def test_unhandled_job_type_with_configuration_falls_through_silently(tmp_path: 
     """Job types outside CLEAN/COMPILE/UPLOAD/INSTALL/RENAME bail at the type check.
 
     Belt-and-braces test for the post-CLEAN dispatch table — a
-    ``RESET_BUILD_ENV`` job that did happen to carry a
+    ``PRUNE_BUILD_ENV`` job that did happen to carry a
     configuration (or any future job type we haven't wired
     explicitly) bails at the ``if job_type not in (...)`` guard
     *after* the empty-configuration short-circuit, leaving the
@@ -333,7 +359,7 @@ def test_unhandled_job_type_with_configuration_falls_through_silently(tmp_path: 
     """
     controller, captured = _make_controller(tmp_path)
     job = _job(
-        JobType.RESET_BUILD_ENV,
+        JobType.PRUNE_BUILD_ENV,
         JobStatus.COMPLETED,
         configuration="kitchen.yaml",
     )
@@ -342,6 +368,7 @@ def test_unhandled_job_type_with_configuration_falls_through_silently(tmp_path: 
 
     assert captured == []
     controller._build_size.request.assert_not_called()
+    controller._build_size.enqueue_stale_fleet.assert_not_called()
 
 
 # ----------------------------------------------------------------------
