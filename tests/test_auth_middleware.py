@@ -311,7 +311,7 @@ async def test_auth_middleware_apple_touch_icon_not_challenged(
 
     resp = await client.get(path)
 
-    assert resp.status != 401
+    assert resp.status == 404
     assert "WWW-Authenticate" not in resp.headers
 
 
