@@ -800,7 +800,7 @@
 {"description":"This condition passes if the state of the given sensor is inside a range.","docs_url":"https://esphome.io/automations/actions","domain":"sensor","id":"sensor.in_range","name":"Sensor → In Range"},
 {"description":"This condition will check if the speaker is currently playing audio data.","docs_url":"https://esphome.io/automations/actions","domain":"speaker","id":"speaker.is_playing","name":"Speaker → Is Playing"},
 {"description":"This condition will check if the speaker is fully stopped audio data and is in idle mode.","docs_url":"https://esphome.io/automations/actions","domain":"speaker","id":"speaker.is_stopped","name":"Speaker → Is Stopped"},
-{"description":"","docs_url":"https://esphome.io/automations/actions","domain":"storage","id":"storage.has_media","name":"Storage → Has Media"},
+{"description":"This [Condition](https://esphome.io/automations/actions/#all-conditions) checks whether the storage device has media, for example whether an SD card is inserted.","docs_url":"https://esphome.io/automations/actions","domain":"storage","id":"storage.has_media","name":"Storage → Has Media"},
 {"description":"The `sun.is_above_horizon` and `sun.is_below_horizon` [conditions](https://esphome.io/automations/actions/#all-conditions) allow you to check if the sun is currently above or below the horizon.","docs_url":"https://esphome.io/automations/actions","domain":"sun","id":"sun.is_above_horizon","name":"Sun → Is Above Horizon"},
 {"description":"The `sun.is_above_horizon` and `sun.is_below_horizon` [conditions](https://esphome.io/automations/actions/#all-conditions) allow you to check if the sun is currently above or below the horizon.","docs_url":"https://esphome.io/automations/actions","domain":"sun","id":"sun.is_below_horizon","name":"Sun → Is Below Horizon"},
 {"description":"This [Condition](https://esphome.io/automations/actions/#all-conditions) checks if the given switch is ON (or OFF).","docs_url":"https://esphome.io/automations/actions","domain":"switch","id":"switch.is_off","name":"Switch → Is Off"},
@@ -820,7 +820,7 @@
 {"description":"This condition checks if the remote peer is *online*.","docs_url":"https://esphome.io/automations/actions","domain":"wireguard","id":"wireguard.peer_online","name":"Wireguard → Peer Online"},
 {"accepts_condition_list":true,"description":"Check a combination of conditions. `all` is a synonym for `and`, and `any` is a synonym for `or`. `all` and `any` may also be used directly in place of `condition`.","docs_url":"https://esphome.io/automations/actions","domain":"core","id":"xor","name":"Xor"}
 ],
-"esphome_schema_version":"2026.12.0b2",
+"esphome_schema_version":"2026.12.0b3",
 "filters":[
 {"applies_to":["binary_sensor"],"id":"autorepeat","name":"Binary Sensor → Autorepeat"},
 {"applies_to":["binary_sensor"],"id":"delayed_off","name":"Binary Sensor → Delayed Off"},
