@@ -570,21 +570,21 @@ async def test_decode_backtrace_caps_concurrent_children(
     live = 0
     peak = 0
     release = asyncio.Event()
-    resolved = asyncio.Event()
-    resolves = 0
-    real_resolve = backtrace._resolve_target
+    hopped = asyncio.Event()
+    hops = 0
+    real_env = backtrace.esphome_subprocess_env
 
-    # The executor hop every task clears before the semaphore is the one part
-    # of this with real thread scheduling in it, and how long the runner takes
-    # over it is not ours to guess. Count it out instead: once all six are
-    # through, the burst is pure async and the yields below are enough.
-    def _counting_resolve(*args: Any, **kwargs: Any):
-        nonlocal resolves
-        target = real_resolve(*args, **kwargs)
-        resolves += 1
-        if resolves == burst:
-            loop.call_soon_threadsafe(resolved.set)
-        return target
+    # Two executor hops sit before the semaphore (the target resolve, then the
+    # subprocess env), and how long the runner takes over them is not ours to
+    # guess. Count the last one out: once all six are through it, the burst is
+    # pure async and the yields below are enough.
+    def _counting_env(*args: Any, **kwargs: Any):
+        nonlocal hops
+        env = real_env(*args, **kwargs)
+        hops += 1
+        if hops == burst:
+            loop.call_soon_threadsafe(hopped.set)
+        return env
 
     loop = asyncio.get_running_loop()
 
@@ -597,14 +597,14 @@ async def test_decode_backtrace_caps_concurrent_children(
         return CapturedSubprocess(returncode=0, stdout=dumps(_DECODED_REPLY), timed_out=False)
 
     monkeypatch.setattr(backtrace, "run_subprocess_capture", _slow)
-    monkeypatch.setattr(backtrace, "_resolve_target", _counting_resolve)
+    monkeypatch.setattr(backtrace, "esphome_subprocess_env", _counting_env)
     tasks = [
         asyncio.create_task(backtrace.decode_backtrace(controller, "kitchen.yaml", _CRASH_LINES))
         for _ in range(burst)
     ]
-    # All six are past the hop with nothing left to wait on but the semaphore,
+    # All six are past both hops with nothing left to wait on but the semaphore,
     # so whoever it admits has had its chance to run. Uncapped, that is six.
-    await asyncio.wait_for(resolved.wait(), timeout=30)
+    await asyncio.wait_for(hopped.wait(), timeout=30)
     for _ in range(20):
         await asyncio.sleep(0)
     release.set()
