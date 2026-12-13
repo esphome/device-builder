@@ -72,6 +72,9 @@ def on_job_completed(controller: DevicesController, event: Event[JobLifecycleDat
         else:
             controller._db.create_background_task(controller._scanner.scan())
         return
+    # A REMOTE reset wiped a paired server's builds, not the local ones.
+    if job_type is JobType.RESET_BUILD_ENV and job.source is JobSource.LOCAL:
+        controller._db.create_background_task(controller._build_size.enqueue_stale_fleet())
     configuration = job.configuration
     if not configuration:
         return
