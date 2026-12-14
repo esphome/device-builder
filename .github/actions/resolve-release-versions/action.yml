@@ -7,11 +7,16 @@ description: |
   Both answers come from a single ``gh release list`` call so callers
   that need both don't pay the API round-trip twice.
 
+  Releases are ranked by version, never by publish date: a backport
+  patch on an older line (1.28.2 published after 1.30.1) must not
+  become the baseline for the current line.
+
   Diff-base rules (applied to ``inputs.version``, or to the computed
-  next prerelease when none is supplied):
-    - stable ``X.Y.Z``       → most recent stable; **empty** when none exists
-    - first beta ``X.Y.Zb1`` → most recent stable; fall back to last beta
-    - later beta ``X.Y.ZbN`` → most recent beta;   fall back to last stable
+  next prerelease when none is supplied), each picking the highest
+  release *below* that version:
+    - stable ``X.Y.Z``       → highest stable; **empty** when none exists
+    - first beta ``X.Y.Zb1`` → highest stable; fall back to highest beta
+    - later beta ``X.Y.ZbN`` → highest beta;   fall back to highest stable
 
   Stable cuts deliberately do *not* fall back to a beta: the very first
   stable should diff against the project's whole history (or be skipped
@@ -21,7 +26,7 @@ description: |
   that's accumulated since the previous shipped version.
 
   Next-version bump (used when ``inputs.version`` is empty), keyed on
-  ``inputs.mode``:
+  ``inputs.mode`` and applied to the highest published version:
     - ``mode: prerelease`` (default)
         - latest is ``X.Y.ZbN``  → ``X.Y.Zb(N+1)``
         - latest is ``X.Y.Z``    → ``X.Y.(Z+1)b1``
@@ -117,24 +122,41 @@ runs:
           mapfile -t tags <<< "$tags_raw"
         fi
 
-        latest_stable=""
-        latest_beta=""
-        latest_overall=""
+        # Fixed-width sort key: a beta sorts below its own stable.
+        version_key() {
+          [[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(b([0-9]+))?$ ]] || return 1
+          local stable=1 beta=0
+          if [ -n "${BASH_REMATCH[4]}" ]; then
+            stable=0
+            beta="${BASH_REMATCH[5]}"
+          fi
+          printf '%06d%06d%06d%d%06d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" \
+            "${BASH_REMATCH[3]}" "$stable" "$beta"
+        }
+
+        # "<key> <tag>" lines, highest version first. Tags outside the
+        # X.Y.Z / X.Y.ZbN scheme are ignored.
+        ranked=()
         for t in "${tags[@]}"; do
           # Skip ``inputs.version`` if it somehow appears as a
           # published tag (release.yml's pre-existing defensive check
           # against a tag the validate job let through).
           [ -n "$VERSION_INPUT" ] && [ "$t" = "$VERSION_INPUT" ] && continue
-          [ -z "$latest_overall" ] && latest_overall="$t"
-          if [[ "$t" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            [ -z "$latest_stable" ] && latest_stable="$t"
-          elif [[ "$t" =~ ^[0-9]+\.[0-9]+\.[0-9]+b[0-9]+$ ]]; then
-            [ -z "$latest_beta" ] && latest_beta="$t"
+          if key=$(version_key "$t"); then
+            ranked+=("$key $t")
           fi
         done
+        if [ ${#ranked[@]} -gt 0 ]; then
+          mapfile -t ranked < <(printf '%s\n' "${ranked[@]}" | sort -r)
+        fi
+
+        latest_overall=""
+        if [ ${#ranked[@]} -gt 0 ]; then
+          latest_overall="${ranked[0]#* }"
+        fi
 
         # Resolve the version: echo the input if given, else bump the
-        # most recent release per the requested mode.
+        # highest release per the requested mode.
         if [ -n "$VERSION_INPUT" ]; then
           version="$VERSION_INPUT"
         elif [ -z "$latest_overall" ]; then
@@ -159,6 +181,24 @@ runs:
           echo "::error::Cannot parse latest tag '$latest_overall' (expected X.Y.Z or X.Y.ZbN)."
           exit 1
         fi
+
+        # Highest stable and beta below the version being cut.
+        if ! version_key=$(version_key "$version"); then
+          echo "::error::Cannot parse version '$version' (expected X.Y.Z or X.Y.ZbN)."
+          exit 1
+        fi
+        latest_stable=""
+        latest_beta=""
+        for entry in "${ranked[@]}"; do
+          key="${entry%% *}"
+          t="${entry#* }"
+          [[ "$key" < "$version_key" ]] || continue
+          if [[ "$t" == *b* ]]; then
+            [ -z "$latest_beta" ] && latest_beta="$t"
+          else
+            [ -z "$latest_stable" ] && latest_stable="$t"
+          fi
+        done
 
         # Resolve the diff base by channel.
         if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
