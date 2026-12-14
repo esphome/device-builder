@@ -76,5 +76,5 @@ source:
   type: esphome-devices
   remote_id: prime-CCRCWFIO2PK-plug
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/prime-CCRCWFIO2PK-plug/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 1a05d80a0025941ba2f49197651cca1db3e320ad404be20d9ba91473d9f43a9c

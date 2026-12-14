@@ -93,5 +93,5 @@ source:
   type: esphome-devices
   remote_id: Athom-BR30-Bulb
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Athom-BR30-Bulb/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 5903b9acdd01807b36d90f075d6029bf7e8623041bd491764b7201654921bdd5

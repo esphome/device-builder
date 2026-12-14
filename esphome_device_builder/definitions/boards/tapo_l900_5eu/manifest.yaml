@@ -78,5 +78,5 @@ source:
   type: esphome-devices
   remote_id: Tapo-L900-5EU
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Tapo-L900-5EU/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 23ae21562a82d9d31b93cbc2f0f82489124b2311943f1f89e735b9e2b220fd2e

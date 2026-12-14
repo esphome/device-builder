@@ -188,5 +188,5 @@ source:
   type: esphome-devices
   remote_id: Seeed-SenseCAP-Watcher
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Seeed-SenseCAP-Watcher/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 554ad38bc5805ef3640819ddaa121307dfa1bfea3c39ae17b2ec50c4a4460a67

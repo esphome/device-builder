@@ -86,5 +86,5 @@ source:
   type: esphome-devices
   remote_id: Shelly-Bulb-Duo-RGBW
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Shelly-Bulb-Duo-RGBW/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 4b29f48d668f018fdd114835bf12fdad1d2cbdb30c6d58b47ade09cb743d95f5

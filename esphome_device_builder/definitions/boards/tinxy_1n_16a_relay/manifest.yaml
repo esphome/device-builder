@@ -61,5 +61,5 @@ source:
   type: esphome-devices
   remote_id: Tinxy-1N-16A-Relay
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Tinxy-1N-16A-Relay/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 52d7dfa0b94a1df8b0f935d56fb860aaa799b08c24313975366afdb41d09753d
