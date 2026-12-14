@@ -94,5 +94,5 @@ source:
   type: esphome-devices
   remote_id: Zemismart-Bulb-BR30
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Zemismart-Bulb-BR30/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 0921cffe63546e0658a79783b707cafb5992b2c491a3810b0e7b016541cc0a62

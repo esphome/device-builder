@@ -95,5 +95,5 @@ source:
   type: esphome-devices
   remote_id: MQ-7
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/MQ-7/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: e35968370228cd3d9112ae670e2f82f3570b94956fbccdc3f39a614a5b349d17

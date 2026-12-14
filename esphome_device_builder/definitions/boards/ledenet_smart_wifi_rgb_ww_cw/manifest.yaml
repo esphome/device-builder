@@ -101,5 +101,5 @@ source:
   type: esphome-devices
   remote_id: LEDENET-Smart-WiFi-RGB-WW-CW
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/LEDENET-Smart-WiFi-RGB-WW-CW/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 6023899b51b6ec76f58bebb99e4cec328a76f72506eec73091a910aed8079cbc

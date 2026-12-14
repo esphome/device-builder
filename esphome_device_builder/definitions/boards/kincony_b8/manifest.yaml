@@ -537,5 +537,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-B8
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-B8/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: a9af6fcf45695f3d3ba6218cc631c3ca1044f4340245b0ebf04b994340f7eb0c

@@ -90,5 +90,5 @@ source:
   type: esphome-devices
   remote_id: Shelly-The-Pill
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Shelly-The-Pill/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: b58539c8702547e138c9d68d17bd157fbaf4b47c121c75a86e6479687568405c

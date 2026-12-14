@@ -650,5 +650,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-KC868-A32M
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-KC868-A32M/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: fc5c9d79a08b416e06efa59a531909156be187ae4eac01722566724e6f6b04ae

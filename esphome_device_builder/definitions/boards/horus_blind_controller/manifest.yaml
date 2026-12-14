@@ -84,5 +84,5 @@ source:
   type: esphome-devices
   remote_id: Horus-Blind-Controller
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Horus-Blind-Controller/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 5724028cf005532c2e617d71f3785af67188a6817aea78306d4525b26311afe8

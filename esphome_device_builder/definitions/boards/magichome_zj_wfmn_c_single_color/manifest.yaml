@@ -38,5 +38,5 @@ source:
   type: esphome-devices
   remote_id: MagicHome-ZJ-WFMN-C-Single-Color
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/MagicHome-ZJ-WFMN-C-Single-Color/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 9fe7d5828bc738ce68ce04507b3d891de6ee2e56
   content_hash: 286af7f21800840f54f702b0600016ffd5dbfe4656aa56393d1b93e14ad9711d
