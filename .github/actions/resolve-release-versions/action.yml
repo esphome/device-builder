@@ -128,10 +128,11 @@ runs:
           local stable=1 beta=0
           if [ -n "${BASH_REMATCH[4]}" ]; then
             stable=0
-            beta="${BASH_REMATCH[5]}"
+            beta=$((10#${BASH_REMATCH[5]}))
           fi
-          printf '%06d%06d%06d%d%06d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" \
-            "${BASH_REMATCH[3]}" "$stable" "$beta"
+          # 10# keeps a zero-padded part from being read as octal.
+          printf '%06d%06d%06d%d%06d\n' "$((10#${BASH_REMATCH[1]}))" \
+            "$((10#${BASH_REMATCH[2]}))" "$((10#${BASH_REMATCH[3]}))" "$stable" "$beta"
         }
 
         # "<key> <tag>" lines, highest version first. Tags outside the
@@ -169,15 +170,15 @@ runs:
           if [ "$MODE" = "stable" ]; then
             version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
           else
-            version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}b$((BASH_REMATCH[4] + 1))"
+            version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}b$((10#${BASH_REMATCH[4]} + 1))"
           fi
         else
           # ``ranked`` holds only X.Y.Z / X.Y.ZbN tags, so this is X.Y.Z.
           [[ "$latest_overall" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]
           if [ "$MODE" = "stable" ]; then
-            version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+            version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#${BASH_REMATCH[3]} + 1))"
           else
-            version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))b1"
+            version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#${BASH_REMATCH[3]} + 1))b1"
           fi
         fi
 
