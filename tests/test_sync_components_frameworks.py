@@ -14,6 +14,10 @@ from esphome.const import Framework
 
 from script import sync_components as sync
 
+# nrf52 alone until an ESPHome release has esphome/esphome#24398, which pairs stm32 with
+# Zephyr; then only ["nrf52", "stm32"] is right.
+_ZEPHYR_PLATFORMS = (["nrf52"], ["nrf52", "stm32"])
+
 
 def _section() -> dict:
     return {
@@ -42,18 +46,18 @@ def test_framework_dependency_is_implicit_and_limits_platforms(tmp_path: Path) -
     # The live platform auto-loads Zephyr. The output's schema has no framework validator.
     component = _component(tmp_path, "zephyr_pwm.output", ["zephyr"])
     assert component["dependencies"] == []
-    assert component["supported_platforms"] == ["nrf52"]
+    assert component["supported_platforms"] in _ZEPHYR_PLATFORMS
 
 
 def test_root_framework_validator_limits_platforms(tmp_path: Path) -> None:
     component = _component(tmp_path, "zephyr_ble_server", [])
-    assert component["supported_platforms"] == ["nrf52"]
+    assert component["supported_platforms"] in _ZEPHYR_PLATFORMS
 
 
 def test_configurable_dependencies_are_kept(tmp_path: Path) -> None:
     component = _component(tmp_path, "zephyr_mcumgr.ota", ["zephyr", "zephyr_ble_server"])
     assert component["dependencies"] == ["zephyr_ble_server"]
-    assert component["supported_platforms"] == ["nrf52"]
+    assert component["supported_platforms"] in _ZEPHYR_PLATFORMS
 
 
 @pytest.mark.parametrize(
@@ -188,8 +192,8 @@ def test_framework_gates_stay_with_their_manifest_and_schema_level(
             ("text_sensor", SimpleNamespace(config_schema=cv.Schema({}))),
         ],
     )
-    assert _component(tmp_path, "template.sensor", [])["supported_platforms"] == (
-        ["nrf52"] if location == "root" else []
+    assert _component(tmp_path, "template.sensor", [])["supported_platforms"] in (
+        _ZEPHYR_PLATFORMS if location == "root" else ([],)
     )
     assert _component(tmp_path, "template.text_sensor", [])["supported_platforms"] == []
 
