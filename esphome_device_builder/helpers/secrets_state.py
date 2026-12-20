@@ -31,10 +31,11 @@ from esphome.core import EsphomeError
 from esphome.helpers import write_file as atomic_write_file
 from ruamel.yaml import YAML
 
-from ..constants import SECRETS_FILENAME, SECRETS_FILENAMES
+from ..constants import SECRETS_FILENAMES
 from ..models import ErrorCode
 from .api import CommandError
 from .async_ import run_in_executor
+from .config_layout import config_secrets_path
 from .cross_os_path import cross_os_basename
 from .yaml import _split_value_and_comment, load_yaml_fast_then_esphome, write_user_yaml
 from .yaml.marks import parse_marks, trim_marks
@@ -73,7 +74,7 @@ def read_secrets_yaml(config_dir: Path) -> dict | None:
     at type-check time instead of as an ``AttributeError`` slipping
     past the narrow ``EsphomeError`` catch below.
     """
-    secrets_path = config_dir / SECRETS_FILENAME
+    secrets_path = config_secrets_path(config_dir)
     if not secrets_path.exists():
         return None
     try:
@@ -258,7 +259,7 @@ def migrate_placeholder_wifi_secrets(config_dir: Path) -> None:
     holds the exact placeholder, leaving real values and other secrets intact.
     Idempotent; a no-op on fresh installs (no placeholders seeded).
     """
-    secrets_path = config_dir / SECRETS_FILENAME
+    secrets_path = config_secrets_path(config_dir)
     if not secrets_path.exists():
         return
     data = read_secrets_yaml(config_dir)
@@ -333,7 +334,7 @@ def write_wifi_secrets(config_dir: Path, ssid: str, password: str) -> None:
     Raises ``SecretsContentError`` (nothing written) when the result wouldn't
     parse or doesn't resolve either key to the new value.
     """
-    secrets_path = config_dir / SECRETS_FILENAME
+    secrets_path = config_secrets_path(config_dir)
     original, _resolved, error = _read_secrets(secrets_path)
     updated, _ = _replace_or_append_secret(original, "wifi_ssid", ssid)
     updated, _ = _replace_or_append_secret(updated, "wifi_password", password)
@@ -354,7 +355,7 @@ def write_secret(config_dir: Path, key: str, value: str, *, overwrite: bool = Tr
     the caller must hold the shared secrets write lock so concurrent
     single-key sets don't lose each other's update.
     """
-    secrets_path = config_dir / SECRETS_FILENAME
+    secrets_path = config_secrets_path(config_dir)
     original, resolved, error = _read_secrets(secrets_path)
     if error is not None and not overwrite:
         # "Already exists" can't be answered from a file esphome won't read.

@@ -18,12 +18,12 @@ from esphome.core import CORE
 from esphome.storage_json import ignored_devices_storage_path
 from esphome.zeroconf import AsyncEsphomeZeroconf
 
-from ...constants import SECRETS_FILENAME, is_secrets_file
+from ...constants import is_secrets_file
 from ...helpers.api import CommandError, api_command
 from ...helpers.async_ import create_logged_task, drain_tasks, run_in_executor
 from ...helpers.build_size import BuildSizeRefreshResult
-from ...helpers.config_layout import refuse_device_name_clash
-from ...helpers.device_config import read_device_config, read_device_config_async
+from ...helpers.config_layout import config_secrets_path, refuse_device_name_clash
+from ...helpers.device_config import editor_path, read_device_config, read_device_config_async
 from ...helpers.device_yaml import board_requires_wifi
 from ...helpers.event_bus import Event
 from ...helpers.secrets_state import (
@@ -751,7 +751,7 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
             packages_span=packages_span,
             packages_root=self._packages_root,
             failure_tail=failure_tail,
-            secrets_path=self._db.settings.config_dir / SECRETS_FILENAME,
+            secrets_path=config_secrets_path(self._db.settings.config_dir),
         )
 
     @api_command("devices/delete")
@@ -895,7 +895,7 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
             try:
                 # rel_path resolves symlinks and the parse may read !include files: executor.
                 await run_in_executor(
-                    lambda: validate_secrets_content(content, settings.rel_path(configuration))
+                    lambda: validate_secrets_content(content, editor_path(settings, configuration))
                 )
             except SecretsContentError as err:
                 raise CommandError(
@@ -1188,7 +1188,7 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
         async def _locked() -> None:
             async with self._yaml_write_lock(configuration):
                 # ``rel_path`` resolves symlinks (blocking) - executor.
-                path = await run_in_executor(self._db.settings.rel_path, configuration)
+                path = await run_in_executor(editor_path, self._db.settings, configuration)
                 await self._write_yaml_atomic_async(path, content)
                 await self._commit_history(configuration, message or f"Update {configuration}")
             self._after_yaml_write(configuration)

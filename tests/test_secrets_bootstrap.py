@@ -83,3 +83,15 @@ def test_bootstrap_migrates_away_seeded_wifi_placeholders(tmp_path: Path) -> Non
     )
     _bootstrap(tmp_path)
     assert read_secrets_yaml(tmp_path) == {"api_key": "keep"}
+
+
+def test_bootstrap_creates_the_secrets_file_env_instead(tmp_path: Path) -> None:
+    """With ``$ESPHOME_SECRETS_FILE`` set, that file is created; the config dir gets none."""
+    config_dir = tmp_path / "config"
+    override = tmp_path / "private" / "esphome.yaml"
+    override.parent.mkdir()
+    settings = DashboardSettings()
+    with patch.dict(os.environ, {"ESPHOME_SECRETS_FILE": str(override)}, clear=True):
+        settings.parse_args(_ns(configuration=str(config_dir)))
+    assert override.is_file()
+    assert not (config_dir / "secrets.yaml").exists()

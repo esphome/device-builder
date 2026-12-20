@@ -15,6 +15,7 @@ from esphome_device_builder.helpers.config_layout import (
     canonical_configuration,
     canonical_rel,
     config_relative,
+    config_secrets_path,
     in_devices_dir,
     is_canonical_configuration,
     is_device_config_name,
@@ -237,6 +238,19 @@ def test_config_relative(tmp_path: Path) -> None:
 def test_sibling_secrets() -> None:
     assert sibling_secrets("kitchen.yaml") == "secrets.yaml"
     assert sibling_secrets("devices/lights/desk.yaml") == "devices/lights/secrets.yaml"
+
+
+def test_secrets_paths_follow_the_secrets_file_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``$ESPHOME_SECRETS_FILE`` is the one secrets file of every device, as an absolute path."""
+    monkeypatch.delenv("ESPHOME_SECRETS_FILE", raising=False)
+    assert config_secrets_path(tmp_path) == tmp_path / "secrets.yaml"
+    override = tmp_path / "private" / "esphome.yaml"
+    monkeypatch.setenv("ESPHOME_SECRETS_FILE", str(override))
+    assert config_secrets_path(tmp_path) == override
+    assert sibling_secrets("kitchen.yaml") == str(override)
+    assert sibling_secrets("devices/lights/desk.yaml") == str(override)
 
 
 def test_name_shared_by_another_device(tmp_path: Path) -> None:

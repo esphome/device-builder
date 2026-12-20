@@ -15,7 +15,7 @@ import posixpath
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from ..constants import SECRETS_FILENAME
+from ..constants import SECRETS_FILENAME, secrets_file_override
 from ..models import ErrorCode
 from .api import CommandError
 from .cross_os_path import cross_os_basename
@@ -73,8 +73,19 @@ def config_relative(config_dir: Path, path: Path) -> str:
     return "/".join(parts[len(root) :])
 
 
+def config_secrets_path(config_dir: Path) -> Path:
+    """Return the secrets file top-level devices read and the dashboard writes."""
+    return secrets_file_override() or config_dir / SECRETS_FILENAME
+
+
 def sibling_secrets(configuration: str) -> str:
-    """Return the config-relative secrets file that ``!secret`` in *configuration* reads."""
+    """
+    Return the config-relative secrets file that ``!secret`` in *configuration* reads.
+
+    ``$ESPHOME_SECRETS_FILE``, when set, is returned for every device, as an absolute path.
+    """
+    if (override := secrets_file_override()) is not None:
+        return str(override)
     if "/" not in configuration:
         return SECRETS_FILENAME  # the common, top-level case, once per device per scan
     return posixpath.join(posixpath.dirname(configuration), SECRETS_FILENAME)
