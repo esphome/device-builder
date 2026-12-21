@@ -286,5 +286,5 @@ source:
   type: esphome-devices
   remote_id: Guition-ESP32-S3-4848S040
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Guition-ESP32-S3-4848S040/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: d15d6903a503e70eceda2bc4922387111bb60a9b235944054bf30ca3bfe5ba4a

@@ -167,5 +167,5 @@ source:
   type: esphome-devices
   remote_id: Tuya-ZY-HPS01-Human-Presence-Sensor
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Tuya-ZY-HPS01-Human-Presence-Sensor/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: fe7eb462e1f260b5e8a8f52c93afe5617ad13aade3d07ca0a672d5a73972c76b

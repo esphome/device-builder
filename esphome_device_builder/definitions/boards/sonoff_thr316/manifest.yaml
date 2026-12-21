@@ -134,5 +134,5 @@ source:
   type: esphome-devices
   remote_id: Sonoff-THR316
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Sonoff-THR316/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: a3614e703d23aeb669975b754a6aaeb79d820cc2804cd2663ee2ebd1ffa49472

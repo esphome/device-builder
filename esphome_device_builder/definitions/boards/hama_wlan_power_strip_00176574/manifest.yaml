@@ -101,5 +101,5 @@ source:
   type: esphome-devices
   remote_id: Hama-WLAN-Power-Strip-00176574
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Hama-WLAN-Power-Strip-00176574/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: b267e6c34add60ef8dad390073978c0f3469b946e6fbbdb6813e7aa43a2ecc6c

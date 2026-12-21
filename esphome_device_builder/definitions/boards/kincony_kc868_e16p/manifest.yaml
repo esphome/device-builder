@@ -587,5 +587,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-KC868-E16P
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-KC868-E16P/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 28e1c4f63969b195fd6b992b2315f19f74056f34b93d32b0ddb30452d34b44ee

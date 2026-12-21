@@ -1328,5 +1328,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-N20
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-N20/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 367fa23625be02cfb7528c7c642650166e55c54c8dedcfa548540b6936581193

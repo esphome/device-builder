@@ -104,5 +104,5 @@ source:
   type: esphome-devices
   remote_id: Geeni-Outdoor-Duo
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Geeni-Outdoor-Duo/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: b08193c5c7134c8f13948a1e60e68e147dbfdbb7ce5ee8916a9c9d2a0cde93b4

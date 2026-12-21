@@ -67,5 +67,5 @@ source:
   type: esphome-devices
   remote_id: Athom-Smart-Plug-PG05V2-AU10A
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Athom-Smart-Plug-PG05V2-AU10A/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: ab2a90726f20706244b3a16386a2cff0948fe142a5288fd54fdc2c432756f071

@@ -53,5 +53,5 @@ source:
   type: esphome-devices
   remote_id: Xiaomi-Philips-Zhirui-Downlight
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Xiaomi-Philips-Zhirui-Downlight/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 1c72d1ffad8dc199945964b33d139f358c38d6acc3b988ee6e380c51b0776f2d

@@ -80,5 +80,5 @@ source:
   type: esphome-devices
   remote_id: CurrySmarter-16A-v1.1-Plug
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/CurrySmarter-16A-v1.1-Plug/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 614c43f54990e3ee6dbfc8cfff8fa805c4d29303935192560ed8de7f1f4fc67f

@@ -105,5 +105,5 @@ source:
   type: esphome-devices
   remote_id: Sinvitron-A19-900lm-RGBCW
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Sinvitron-A19-900lm-RGBCW/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: f6ab06fa961f29a1fb6c1276dbcd43b5d8a01c19503141fea51bfda6d6358ccb

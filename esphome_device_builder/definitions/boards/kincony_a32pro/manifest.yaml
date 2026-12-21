@@ -1390,5 +1390,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-A32Pro
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-A32Pro/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: dc217630dbf15d761477939610a7ad2044c767d367dac4c3de044cc6aae6c380

@@ -490,5 +490,5 @@ source:
   type: esphome-devices
   remote_id: KinCony-TA
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/KinCony-TA/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 1300f77c5a1d463cc4d7de1cefc5ebd70ab70ee773c7fe040003664e71aacf3b

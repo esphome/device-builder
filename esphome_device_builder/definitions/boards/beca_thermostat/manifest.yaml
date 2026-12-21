@@ -92,5 +92,5 @@ source:
   type: esphome-devices
   remote_id: Beca-Thermostat
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Beca-Thermostat/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 3f55e0a4523c197e4fea339bf538c2a622f099773e89949cabfa52bb513b2530

@@ -129,5 +129,5 @@ source:
   type: esphome-devices
   remote_id: Homemaster-OpenthermGateway
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Homemaster-OpenthermGateway/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: cd533b0fca04c51f67ec39b4b3a25e941d9371d5ddd358cc46a9cba8c328c42b

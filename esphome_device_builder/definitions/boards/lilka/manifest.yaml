@@ -216,5 +216,5 @@ source:
   type: esphome-devices
   remote_id: Lilka
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Lilka/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 582d9b5114eec3ed9f633eedaa665eba652ee51ca26ef4c452ef87b90d4c30b4
