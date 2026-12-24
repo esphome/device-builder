@@ -4,14 +4,28 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, NoReturn
 
+from ..constants import SECRETS_FILENAME, secrets_file_override
 from ..models import ErrorCode
 from .api import CommandError
 from .async_ import run_in_executor
+from .config_layout import canonical_rel
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from ..controllers.config.settings import DashboardSettings
+
+
+def editor_path(settings: DashboardSettings, configuration: str) -> Path:
+    """
+    Return the file the editor reads and saves for *configuration*.
+
+    The top-level ``secrets.yaml`` is ``$ESPHOME_SECRETS_FILE`` when set, even outside the
+    config dir; everything else goes through ``settings.rel_path``.
+    """
+    if canonical_rel(configuration) == SECRETS_FILENAME and (override := secrets_file_override()):
+        return override
+    return settings.rel_path(configuration)
 
 
 def raise_device_not_found(
@@ -36,5 +50,5 @@ async def read_device_config_async(settings: DashboardSettings, configuration: s
     """Read *configuration*'s YAML off the loop; ``NOT_FOUND`` when it is missing."""
     # ``rel_path`` resolves symlinks (blocking), so it runs in the executor too.
     return await run_in_executor(
-        lambda: read_device_config(settings.rel_path(configuration), configuration)
+        lambda: read_device_config(editor_path(settings, configuration), configuration)
     )

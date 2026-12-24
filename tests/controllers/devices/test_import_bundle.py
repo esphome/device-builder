@@ -342,6 +342,36 @@ async def test_import_bundle_merges_secrets_keeping_existing(
 
 
 @pytest.mark.usefixtures("stub_create_device_metadata_helpers", "_bundle_storage_under_tmp")
+async def test_import_bundle_merges_secrets_into_the_secrets_file_env(
+    tmp_path: Path, make_controller: MakeControllerFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A bundle's secrets merge into ``$ESPHOME_SECRETS_FILE``; no secrets.yaml is written."""
+    override = tmp_path / "private" / "esphome.yaml"
+    override.parent.mkdir()
+    override.write_text("wifi_password: original\n", "utf-8")
+    monkeypatch.setenv("ESPHOME_SECRETS_FILE", str(override))
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    ctrl = make_controller(config_dir, with_state_monitor=True)
+    bundle = _make_bundle(
+        {
+            "kitchen.yaml": MAIN_YAML,
+            "secrets.yaml": "wifi_password: from_bundle\napi_key: new_key\n",
+        },
+        config_filename="kitchen.yaml",
+        has_secrets=True,
+    )
+
+    result = await ctrl.import_bundle(bundle_bytes=bundle)
+
+    assert result.status == "imported"
+    merged = override.read_text("utf-8")
+    assert "wifi_password: original" in merged
+    assert "api_key: new_key" in merged
+    assert not (config_dir / "secrets.yaml").exists()
+
+
+@pytest.mark.usefixtures("stub_create_device_metadata_helpers", "_bundle_storage_under_tmp")
 async def test_import_bundle_secrets_merge_preserves_comments(
     tmp_path: Path, make_controller: MakeControllerFactory
 ) -> None:

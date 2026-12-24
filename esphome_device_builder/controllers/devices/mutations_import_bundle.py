@@ -23,7 +23,7 @@ from ...constants import SECRETS_FILENAME, is_secrets_file
 from ...helpers.api import CommandError
 from ...helpers.async_ import run_in_executor
 from ...helpers.bundle_limits import BUNDLE_MAX_TOTAL_BYTES
-from ...helpers.config_layout import refuse_nested_name_clash
+from ...helpers.config_layout import config_secrets_path, refuse_nested_name_clash
 from ...helpers.device_yaml import configuration_stem, parse_platform_from_yaml
 from ...helpers.secrets_state import merge_secrets_file
 from ...helpers.uncancellable import run_to_completion
@@ -236,10 +236,10 @@ def _place_bundle(plan: _Plan, config_dir: Path, overwrite: list[str] | None) ->
     written: list[str] = []
     kept: list[str] = []
     for rel, src in plan.placements:
-        dest = config_dir / rel
         if rel == SECRETS_FILENAME:
-            merge_secrets_file(src, dest)
+            merge_secrets_file(src, config_secrets_path(config_dir))
             continue
+        dest = config_dir / rel
         # A conflicting file the user didn't pick is left as-is; record
         # it so the caller can tell a partial import from a full one.
         if dest.exists() and rel not in overwrite_set:

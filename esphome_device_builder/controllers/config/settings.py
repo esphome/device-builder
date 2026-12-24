@@ -18,10 +18,10 @@ from ...constants import (
     DEFAULT_INGRESS_PORT,
     DEFAULT_REMOTE_BUILD_PORT,
     HA_INGRESS_DEFAULT_BIND_HOSTS,
-    SECRETS_FILENAME,
 )
 from ...helpers.api import CommandError
 from ...helpers.auth import hash_password
+from ...helpers.config_layout import config_secrets_path
 from ...helpers.credentials import resolve_credentials
 from ...helpers.network_interfaces import resolve_bind_host
 from ...helpers.paths import PathEscapeError, resolve_under_root
@@ -187,7 +187,7 @@ class DashboardSettings:
         # ``config/set_wifi_credentials``), and generation is adaptive — a
         # device created before any Wi-Fi secret exists gets a no-network
         # stub rather than a broken ``!secret wifi_ssid``.
-        secrets_path = self.config_dir / SECRETS_FILENAME
+        secrets_path = config_secrets_path(self.config_dir)
         if not secrets_path.exists():
             atomic_write_file(
                 secrets_path,

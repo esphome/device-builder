@@ -53,6 +53,7 @@ from esphome_device_builder.helpers.device_yaml._dependencies import (
     UnreadableDependencyError,
     normalize_dependencies,
     read_dependency_sources,
+    source_fingerprint,
 )
 from esphome_device_builder.helpers.device_yaml._loading import (
     _snapshot_source_files,
@@ -4071,6 +4072,26 @@ def test_secret_bearing_rebuild_compares_equal(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert load_device_from_storage(yaml_file) == load_device_from_storage(yaml_file)
+
+
+def test_source_fingerprint_reads_the_secrets_file_env_as_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``$ESPHOME_SECRETS_FILE`` counts only the keys a device uses, like ``secrets.yaml``."""
+    override = tmp_path / "private" / "esphome.yaml"
+    override.parent.mkdir()
+    monkeypatch.setenv("ESPHOME_SECRETS_FILE", str(override))
+    content = "esphome:\n  name: kitchen\nwifi:\n  password: !secret wifi_password\n"
+    dependencies = (str(override),)
+
+    def fingerprint(secrets: str) -> str:
+        override.write_text(secrets, encoding="utf-8")
+        return source_fingerprint(tmp_path, dependencies, content)
+
+    base = fingerprint("wifi_password: one\nother: a\n")
+    # Each write changes the size: the parsed-secrets cache is keyed on (mtime, size).
+    assert fingerprint("wifi_password: one\nother: bb\n") == base
+    assert fingerprint("wifi_password: three\nother: bb\n") != base
 
 
 def test_load_device_ota_partition_access_unreadable_cache(tmp_path: Path) -> None:
