@@ -128,7 +128,7 @@ def test_fold_skips_the_canonical_check_on_a_limited_run() -> None:
 def test_shipped_rp2_body_is_the_real_schema() -> None:
     body = json.loads((_DEFINITIONS / "components" / "rp2.json").read_text())
     entries = {entry["key"]: entry for entry in body["config_entries"]}
-    # Variant-driven platform: ``board`` stays stripped (_DEPRECATED_FIELDS);
+    # Variant-driven platform: ``board`` stays stripped (_SKIP_COMPONENT_FIELDS);
     # the board catalog supplies it.
     assert "board" not in entries
     # Value-level: the docs-repaired schema, not the sparse alias shell.
