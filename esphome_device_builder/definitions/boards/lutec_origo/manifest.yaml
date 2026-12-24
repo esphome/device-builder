@@ -99,5 +99,5 @@ source:
   type: esphome-devices
   remote_id: LUTEC-Origo
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/LUTEC-Origo/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 6e00543b296353a46731dbb399887a0a351007bf08f4dee4965f07651b038e9b

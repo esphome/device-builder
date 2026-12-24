@@ -100,5 +100,5 @@ source:
   type: esphome-devices
   remote_id: Arlec-PC191HA-Plug
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Arlec-PC191HA-Plug/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 04b21a5e8d0d75f493385749644f65bcc7df350d19d5fcda4745a3c04c4773ae

@@ -53,5 +53,5 @@ source:
   type: esphome-devices
   remote_id: Sonoff-BASIC-R4-v1.0
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Sonoff-BASIC-R4-v1.0/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 65124ec1c37da8fd94602edfae9e609c6bc064d7efb4115d4253f47c44f442eb

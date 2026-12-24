@@ -149,5 +149,5 @@ source:
   type: esphome-devices
   remote_id: Knightsbridge-CU9KW
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Knightsbridge-CU9KW/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: fac3211801887b58fe4a0a0423f636cadf44e5a18b0bae4787ff8c4edb5e28b0

@@ -79,5 +79,5 @@ source:
   type: esphome-devices
   remote_id: Feit-DIMSMART-3-CAN
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Feit-DIMSMART-3-CAN/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: f82a0a82b4cbea4a5e0f5fd2af95bbcfe27a22ffa00dfd56fa32852be790a9ae

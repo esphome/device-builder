@@ -91,5 +91,5 @@ source:
   type: esphome-devices
   remote_id: waveshare-esp32-s3-touch-lcd-1-46
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/waveshare-esp32-s3-touch-lcd-1-46/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 45b7e287af808fdedfe05a383e309f1b366eb61c507d4848d4209d3094177805

@@ -220,5 +220,5 @@ source:
   type: esphome-devices
   remote_id: Shelly-Pro-2
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Shelly-Pro-2/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 28bd51b8d9ffbdb99e597961f676e54b66c13f9ad99f6fb59fc956524f0d12a0

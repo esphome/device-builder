@@ -24,5 +24,5 @@ source:
   type: esphome-devices
   remote_id: 4moms-mamaroo-4
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/4moms-mamaroo-4/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 51f128e6c8cad3c6e775433f17e8d156144bcbaec17ab8173430c236778d3676

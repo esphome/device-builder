@@ -182,5 +182,5 @@ source:
   type: esphome-devices
   remote_id: Citilab-ED1
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Citilab-ED1/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 03c2e58adf8f3a7524e05909124785e2325d12ac8ed0b7aa0afe69ae9d6f204f

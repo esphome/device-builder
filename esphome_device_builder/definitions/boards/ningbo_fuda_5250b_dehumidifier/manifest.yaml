@@ -134,5 +134,5 @@ source:
   type: esphome-devices
   remote_id: Ningbo-Fuda-5250B-Dehumidifier
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Ningbo-Fuda-5250B-Dehumidifier/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 9e4bddcda02fc6617cbfef2310ded2f31a2b6cba2e219495171e1ee1ef7e5e75

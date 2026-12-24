@@ -47,5 +47,5 @@ source:
   type: esphome-devices
   remote_id: MiBoxer-WL5-LED-Controller
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/MiBoxer-WL5-LED-Controller/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 262a83ac174349ea6a4dde72eade501cdeb0bd37f811d9e30f6d28722568512f

@@ -88,5 +88,5 @@ source:
   type: esphome-devices
   remote_id: Generic-USB-Wifi-Switch
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Generic-USB-Wifi-Switch/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: e3b7ff961e2bd1f5266843600a8d52ae350ba0f3f47fadd0fb18099f24c29354

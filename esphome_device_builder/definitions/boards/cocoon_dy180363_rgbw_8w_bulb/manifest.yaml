@@ -77,5 +77,5 @@ source:
   type: esphome-devices
   remote_id: Cocoon-DY180363-RGBW-8W-Bulb
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Cocoon-DY180363-RGBW-8W-Bulb/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 548583fd81c17b2298ceee18683b91bdd973558dd721741fa1f85d866061da56

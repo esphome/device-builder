@@ -99,5 +99,5 @@ source:
   type: esphome-devices
   remote_id: Nous-A4t
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Nous-A4t/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 7cfc7db7d70b1c5487b3c5e4b75dbebd86946b85f89f69fe0d77420489d22319

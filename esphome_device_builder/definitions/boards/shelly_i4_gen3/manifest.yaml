@@ -124,5 +124,5 @@ source:
   type: esphome-devices
   remote_id: Shelly-i4-Gen3
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Shelly-i4-Gen3/index.md
-  upstream_revision: 22d045252b0e11b92dc3c16a0ba1753f059eda06
+  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
   content_hash: 984376a41c1fbb71ce1b1d5201ba13ad8db30cebaac8d318cfca731f19a003a7
