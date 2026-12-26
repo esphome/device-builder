@@ -334,6 +334,15 @@ def test_rewrite_fallback_ap_ssid_matches_truncated_long_label() -> None:
     assert "    ssid: Short Fallback Hotspot\n" in out
 
 
+def test_rewrite_fallback_ap_ssid_retargets_unicode_label() -> None:
+    label = "Kotłownia Światło"
+    ssid = "Kotłownia Świ Fallback Hotspot"
+    renamed = rewrite_fallback_ap_ssid(_AP_YAML, "Kitchen Lamp", label)
+    assert f"    ssid: {ssid}\n" in renamed
+    restored = rewrite_fallback_ap_ssid(renamed, label, "Kitchen Lamp")
+    assert restored == _AP_YAML
+
+
 @pytest.mark.parametrize(
     "current",
     [
