@@ -2058,6 +2058,20 @@ def test_generate_minimal_stub_yaml_omits_wifi_without_secrets() -> None:
     assert "No Wi-Fi secrets are set" in out
 
 
+def test_generate_minimal_stub_yaml_fallback_ap_ssid_respects_byte_cap(tmp_path: Path) -> None:
+    label = "Kotłownia Światło"
+    (tmp_path / "secrets.yaml").write_text(
+        "wifi_ssid: RealNetwork\nwifi_password: RealPassword\n", encoding="utf-8"
+    )
+    device = tmp_path / "kotlownia-swiatlo.yaml"
+    device.write_text(generate_minimal_stub_yaml("kotlownia-swiatlo", label), encoding="utf-8")
+    config = yaml_util.load_yaml(device)
+    ap_ssid = config["wifi"]["ap"]["ssid"]
+    assert config["esphome"]["friendly_name"] == label
+    assert ap_ssid == "Kotłownia Świ Fallback Hotspot"
+    assert len(ap_ssid.encode("utf-8")) == 32
+
+
 def test_generate_yaml_secret_refs_resolve_through_esphome_loader(tmp_path: Path) -> None:
     """Empty ssid/psk emit !secret tags ESPHome's loader resolves from secrets.yaml.
 
@@ -2156,17 +2170,22 @@ def test_generate_device_yaml_fallback_ap_password_is_per_device() -> None:
             "Living Room Cei Fallback Hotspot",
             id="long_trims_name_keeps_marker",
         ),
+        pytest.param("Kotłownia Światło", "Kotłownia Świ Fallback Hotspot", id="polish_name"),
+        pytest.param("Café", "Café Fallback Hotspot", id="short_unicode_name"),
+        pytest.param("abcdefghijk🟨", "abcdefghijk🟨 Fallback Hotspot", id="exact_byte_limit"),
+        pytest.param("abcdefghijklmn🟨", "abcdefghijklmn Fallback Hotspot", id="split_emoji"),
+        pytest.param("灯灯灯灯灯灯", "灯灯灯灯灯 Fallback Hotspot", id="three_byte_characters"),
     ],
 )
-def test_generate_device_yaml_fallback_ap_ssid_respects_32_char_cap(
+def test_generate_device_yaml_fallback_ap_ssid_respects_32_byte_cap(
     friendly_name: str, expected: str
 ) -> None:
-    """AP ssid keeps the " Fallback Hotspot" marker, trimming the name to stay within 32 chars."""
+    """Preserve the fallback marker within the 32-byte UTF-8 limit."""
     board = _make_esp32_board(variant="esp32")
     text = generate_device_yaml("dev", friendly_name, board, ssid="Net", psk="pw")
     ap_ssid = yaml.safe_load(text)["wifi"]["ap"]["ssid"]
     assert ap_ssid == expected
-    assert len(ap_ssid) <= 32
+    assert len(ap_ssid.encode("utf-8")) <= 32
     assert ap_ssid.endswith("Fallback Hotspot")
 
 
