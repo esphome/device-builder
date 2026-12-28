@@ -88,5 +88,5 @@ source:
   type: esphome-devices
   remote_id: LEDLUMEN-SP-03
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/LEDLUMEN-SP-03/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
   content_hash: b0c59d1955a67fde07a44451a32af01225309455dce292de1a29aece59369d1e

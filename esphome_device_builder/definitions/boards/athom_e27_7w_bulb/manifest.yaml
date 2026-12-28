@@ -89,5 +89,5 @@ source:
   type: esphome-devices
   remote_id: Athom-E27-7W-Bulb
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Athom-E27-7W-Bulb/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
-  content_hash: a43188c751351c34038ce517855c400ffb16d09d95e8f54718b43fb4a857846f
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
+  content_hash: 8816c21393779412df125f980280ad7183b9bc54f62c70767a096a60a9daf580

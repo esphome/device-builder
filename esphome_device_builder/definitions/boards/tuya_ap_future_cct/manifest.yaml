@@ -52,5 +52,5 @@ source:
   type: esphome-devices
   remote_id: Tuya-AP-Future-CCT
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Tuya-AP-Future-CCT/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
-  content_hash: e97c0a4e1d70c69fbea85259cc7d7ea4a401b394f9eb9f08ed3f1fb97d0bf6c7
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
+  content_hash: 71e5e7f4f77428bba92462e0113b44dd4e40d4d15b922e445b68591e1c90c949

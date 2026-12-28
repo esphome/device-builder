@@ -61,5 +61,5 @@ source:
   type: esphome-devices
   remote_id: Geekbes-YM-WS-1
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Geekbes-YM-WS-1/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
   content_hash: aa985c3aee8aad4cea8dc52e65e5bdc1ce42ec188f5e0d18a96f4a15ca899872

@@ -103,5 +103,5 @@ source:
   type: esphome-devices
   remote_id: LEDVANCE-SMART-PLUS-PLUG-CH
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/LEDVANCE-SMART-PLUS-PLUG-CH/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
   content_hash: a6cc6314412b5f78d4ca9ac0060300e1213a5b0025ed98a3953fec25edbe768b

@@ -20,5 +20,5 @@ source:
   type: bluetooth-proxies
   remote_id: esp32-generic/esp32-generic
   upstream_url: https://github.com/esphome/bluetooth-proxies/blob/main/esp32-generic/esp32-generic.yaml
-  upstream_revision: da95a91b1c1d691736df5e676f1d2a3324f28bc4
+  upstream_revision: 806cedd55288b2021a51739fcca5583bcfd41d87
   content_hash: fa8d8d04af501c84792fbcf3c66ee470ef61ae5517f21911c3b6ce3d8ab1983e
