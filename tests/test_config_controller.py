@@ -1663,6 +1663,93 @@ def test_parse_chip_family_line_keeps_s3_off_classic() -> None:
     assert _parse_chip_family_line(output)["variant"] == "esp32s3"
 
 
+def test_chip_family_to_descriptor_maps_subvariant_packages() -> None:
+    """Esptool's sub-variant package / flash suffixes collapse to the variant."""
+    for name, key in (
+        ("ESP32-S2FH4", "esp32-s2"),
+        ("ESP32-S2FNR2", "esp32-s2"),
+        ("ESP32-S3-PICO-1", "esp32-s3"),
+        ("ESP32-C5N", "esp32-c5"),
+        ("ESP32-C5HF4", "esp32-c5"),
+        ("ESP32-C5NF4R8", "esp32-c5"),
+        ("ESP32-C6FH4", "esp32-c6"),
+        ("ESP32-C6FH8", "esp32-c6"),
+        ("ESP32-C61N", "esp32-c61"),
+        ("ESP32-C61HF4R8", "esp32-c61"),
+        ("ESP32-H2FH2", "esp32-h2"),
+        ("ESP32-H21N", "esp32-h21"),
+        ("ESP32-H4HF4", "esp32-h4"),
+    ):
+        family, variant, platform = _CHIP_FAMILY_MAP[key]
+        assert _chip_family_to_descriptor(name) == {
+            "chip_family": family,
+            "variant": variant,
+            "platform": platform,
+        }
+
+
+def test_chip_family_to_descriptor_strips_unknown_prefix() -> None:
+    """Esptool's ``Unknown`` marker on an unreadable eFuse field is dropped."""
+    assert _chip_family_to_descriptor("Unknown ESP32")["variant"] == "esp32"
+    assert _chip_family_to_descriptor("Unknown ESP32-C5?")["variant"] == "esp32c5"
+    assert _chip_family_to_descriptor("unknown ESP32-S31")["variant"] == "esp32s31"
+    assert _chip_family_to_descriptor("Unknown ESP32-P4")["variant"] == "esp32p4"
+    assert _chip_family_to_descriptor("Unknown ESP32-C6")["variant"] == "esp32c6"
+
+
+def test_chip_family_to_descriptor_keeps_longer_sibling_with_suffix() -> None:
+    """A package suffix must not let a shorter number swallow a longer variant."""
+    assert _chip_family_to_descriptor("ESP32-C61H")["variant"] == "esp32c61"
+    assert _chip_family_to_descriptor("ESP32-S31F4")["variant"] == "esp32s31"
+    assert _chip_family_to_descriptor("ESP32-H21N")["variant"] == "esp32h21"
+
+
+def test_chip_family_to_descriptor_keeps_every_exact_variant() -> None:
+    """Every family key still resolves to its own row (no variant reassigned)."""
+    for key, (family, variant, platform) in _CHIP_FAMILY_MAP.items():
+        assert _chip_family_to_descriptor(key) == {
+            "chip_family": family,
+            "variant": variant,
+            "platform": platform,
+        }
+
+
+def test_chip_family_to_descriptor_suffix_never_reassigns_a_variant() -> None:
+    """Appending a package suffix keeps every sub-variant on its own row."""
+    for _family, variant, _platform in _CHIP_FAMILY_MAP.values():
+        if variant in ("", "esp32"):
+            continue  # esp8266 has no suffix; classic esp32 is not a sub-variant
+        assert _chip_family_to_descriptor(f"{variant}F4")["variant"] == variant
+        assert _chip_family_to_descriptor(f"{variant}HF8")["variant"] == variant
+
+
+def test_parse_chip_family_line_resolves_c5_package_from_real_output() -> None:
+    """Real esptool output for a C5 resolves off the ``Chip type:`` package line."""
+    output = (
+        "esptool v5.6.0\n"
+        "Serial port /dev/ttyACM0:\n"
+        "Connecting...\n"
+        "Detecting chip type... ESP32-C5\n"
+        "Connected to ESP32-C5 on /dev/ttyACM0:\n"
+        "Chip type:          ESP32-C5HF4 (revision v1.2)\n"
+    )
+    assert _parse_chip_family_line(output) == {
+        "chip_family": "ESP32-C5",
+        "variant": "esp32c5",
+        "platform": "esp32",
+    }
+
+
+def test_parse_chip_family_line_resolves_c5_package_without_connected_line() -> None:
+    """A C5 package resolves from ``Chip type:`` even with no ``Connected to`` line."""
+    output = "Chip type:          ESP32-C5HF4 (revision v1.2)\n"
+    assert _parse_chip_family_line(output) == {
+        "chip_family": "ESP32-C5",
+        "variant": "esp32c5",
+        "platform": "esp32",
+    }
+
+
 def test_parse_project_name_returns_project_name_when_magic_matches() -> None:
     blob = _app_descriptor_blob("starter-kit")
     assert _parse_project_name(blob) == "starter-kit"

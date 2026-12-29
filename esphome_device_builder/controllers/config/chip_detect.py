@@ -53,10 +53,32 @@ _CHIP_FAMILY_MAP: dict[str, tuple[str, str, str]] = {
 # esptool's ``get_chip_description()`` reports package-specific names
 # (``ESP32-D0WD``, ``ESP32-PICO-D4``, ``ESP8266EX``, ``ESP8285``) that
 # aren't bare family keys. These prefixes collapse the *classic* ESP32
-# SKUs to ``esp32``; sub-variants (s2/s3/c3/…) are dashed exact keys in
-# the map and never reach normalisation, so ``ESP32-S0WD`` (classic) maps
-# to ``esp32`` while ``ESP32-S31`` (a real variant) keeps its own key.
+# SKUs to ``esp32``, so ``ESP32-S0WD`` (classic) maps to ``esp32`` while
+# ``ESP32-S31`` (a real variant) keeps its own key.
 _CLASSIC_ESP32_PREFIXES = ("esp32d", "esp32pico", "esp32u", "esp32s0")
+
+# esptool also appends a package / temperature / flash / PSRAM suffix to
+# sub-variant families (``ESP32-C5HF4``, ``ESP32-C6FH8``, ``ESP32-H2FH2``,
+# ``ESP32-S3-PICO-1``) and prefixes ``Unknown`` when an eFuse field is
+# unreadable (``Unknown ESP32-C5?``, ``unknown ESP32-S31``). Both spellings
+# carry the bare family as a prefix, so collapse them onto the family key
+# named from the live variant snapshot — longest suffix first, so
+# ``esp32c61`` is never read as ``esp32c6`` (nor ``esp32s31`` as ``esp32s3``).
+_UNKNOWN_CHIP_PREFIX_RE = re.compile(r"^unknown\s+", re.IGNORECASE)
+
+
+def _esp32_subvariant_prefixes() -> tuple[tuple[str, str], ...]:
+    """``(family-prefix, key)`` per esp32 sub-variant, longest prefix first."""
+    pairs: list[tuple[str, str]] = []
+    for raw in sorted(load_platform_capabilities_index().esp32_variants):
+        suffix = normalize_chip_variant(raw)[len("esp32") :]
+        if suffix:
+            pairs.append((f"esp32{suffix}", f"esp32-{suffix}"))
+    pairs.sort(key=lambda pair: len(pair[0]), reverse=True)
+    return tuple(pairs)
+
+
+_ESP32_SUBVARIANT_PREFIXES = _esp32_subvariant_prefixes()
 
 # ESP-IDF ``esp_app_desc_t`` lives at the start of every IDF app
 # image. With ESPHome's default partition layout the app partition
@@ -121,12 +143,19 @@ def _chip_family_to_descriptor(esptool_family: str) -> dict[str, str] | None:
 
 
 def _normalize_chip_family(key: str) -> str | None:
-    """Collapse a package-specific esptool name to its bare family key."""
-    nodash = key.replace("-", "")
+    """Collapse an esptool package / ``Unknown`` name to its bare family key."""
+    nodash = _UNKNOWN_CHIP_PREFIX_RE.sub("", key, count=1).replace("-", "")
     if nodash.startswith("esp82"):  # esp8266 / esp8285 share esphome's esp8266
         return "esp8266"
+    if nodash == "esp32":
+        return "esp32"
+    # Classic SKUs first: ``ESP32-S0WD`` stays classic even if a future
+    # ``s0`` sub-variant ever lands in the snapshot.
     if nodash.startswith(_CLASSIC_ESP32_PREFIXES):
         return "esp32"
+    for prefix, family_key in _ESP32_SUBVARIANT_PREFIXES:
+        if nodash.startswith(prefix):
+            return family_key
     return None
 
 
