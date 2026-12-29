@@ -20,6 +20,13 @@ _LOGGER = logging.getLogger(__name__)
 # How long a killed child may take to exit before the slot is given up on it.
 _REAP_TIMEOUT = 5.0
 
+# The output is decoded as UTF-8, but a piped Python on Windows writes the ANSI code page.
+_STREAM_ENV = {
+    "PLATFORMIO_FORCE_ANSI": "true",
+    "PYTHONUTF8": "1",
+    "PYTHONIOENCODING": "utf-8",
+}
+
 if TYPE_CHECKING:
     from .controller import DevicesController
 
@@ -153,7 +160,7 @@ async def _run_streaming(
     idle_timeout: float | None,
 ) -> int | None:
     """Spawn *cmd* and forward its lines; ``None`` when a swallowed cancel ended the run."""
-    env = await run_in_executor(esphome_subprocess_env, "", {"PLATFORMIO_FORCE_ANSI": "true"})
+    env = await run_in_executor(esphome_subprocess_env, "", _STREAM_ENV)
     loop = asyncio.get_running_loop()
     proc: asyncio.subprocess.Process | None = None
     win_job: WindowsJobObject | None = None
