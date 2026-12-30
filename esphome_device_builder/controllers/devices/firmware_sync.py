@@ -16,6 +16,7 @@ from ...helpers.remote_build_layout import (
     parse_from_configuration as parse_remote_build_path,
 )
 from ...helpers.storage_path import resolve_storage_path
+from ...helpers.uncancellable import run_to_completion
 from ...models import COMPILING_JOB_TYPES, JobLifecycleData, JobSource, JobStatus, JobType
 
 if TYPE_CHECKING:
@@ -255,7 +256,10 @@ async def migrate_metadata(
 ) -> None:
     """Move the renamed device's metadata; a failure is logged, not raised."""
     try:
-        await controller._migrate_device_metadata(old_configuration, new_configuration)
+        await run_to_completion(
+            controller._migrate_device_metadata(old_configuration, new_configuration),
+            name=f"move metadata of {old_configuration}",
+        )
     except Exception:
         # A migration failure must not skip the scan — the renamed
         # device's ONLINE/OFFLINE transitions still need picking up.

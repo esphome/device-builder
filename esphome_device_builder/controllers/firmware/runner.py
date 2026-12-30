@@ -228,11 +228,6 @@ async def execute_job(  # noqa: PLR0915, PLR0912, C901
                     job.error = "Process exited 0 but output contains errors"
                 _LOGGER.warning("Job %s: %s", job.job_id, job.error)
 
-            # Swap before the terminal fire so the JOB_COMPLETED listener's
-            # metadata migration + rescan see the old YAML already gone.
-            if success and job.is_rename_tail:
-                await rename_flow.finalize_rename_swap(controller, job)
-
             # A clean-build-env (``clean-all``) also wipes the receiver's
             # cached esphome venvs — they re-provision on demand.
             if success and job.job_type is JobType.RESET_BUILD_ENV:
@@ -242,7 +237,12 @@ async def execute_job(  # noqa: PLR0915, PLR0912, C901
             # release + fire sequence in the order the
             # ``queue_status`` broadcaster needs (see helper
             # docstring for the regression context).
-            controller._finalize_terminal(job, JobStatus.COMPLETED if success else JobStatus.FAILED)
+            if success and job.is_rename_tail:
+                await rename_flow.complete_rename(controller, job)
+            else:
+                controller._finalize_terminal(
+                    job, JobStatus.COMPLETED if success else JobStatus.FAILED
+                )
             _LOGGER.info(
                 "Job %s %s (exit code %s)",
                 job.job_id,
@@ -254,8 +254,9 @@ async def execute_job(  # noqa: PLR0915, PLR0912, C901
         # ``_tracked_subprocess`` already terminated the spawn
         # on its way out; this branch only needs to finalise
         # the job model and fire the event.
-        controller._finalize_cancelled(job)
-        _LOGGER.info("Job %s cancelled (runner shutdown)", job.job_id)
+        if not job.is_terminal:
+            controller._finalize_cancelled(job)
+            _LOGGER.info("Job %s cancelled (runner shutdown)", job.job_id)
         raise
     except EnvProvisionError as exc:
         # The receiver couldn't provision the offloader's esphome. Categorize it

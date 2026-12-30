@@ -19,6 +19,7 @@ from ...helpers.device_yaml import (
 )
 from ...helpers.hostname import default_mdns_address
 from ...helpers.storage_path import resolve_storage_path
+from ...helpers.uncancellable import run_to_completion
 from ...helpers.yaml import rewrite_rename_content
 from ...models import FirmwareJob, JobStatus, JobType
 from . import factories
@@ -163,6 +164,19 @@ async def resolve_old_device_address(
             if device.ip:
                 return device.ip
     return default_mdns_address(fallback_name)
+
+
+async def complete_rename(controller: FirmwareController, job: FirmwareJob) -> None:
+    """Swap a flashed rename's files, then finalise *job* COMPLETED, even when cancelled."""
+    # Swap before the terminal fire so the JOB_COMPLETED listener's
+    # metadata migration + rescan see the old YAML already gone.
+    try:
+        await run_to_completion(
+            finalize_rename_swap(controller, job), name=f"finish rename {job.job_id}"
+        )
+    finally:
+        # Any other status would revert the rename and delete the new YAML too.
+        controller._finalize_terminal(job, JobStatus.COMPLETED)
 
 
 async def finalize_rename_swap(controller: FirmwareController, job: FirmwareJob) -> None:
