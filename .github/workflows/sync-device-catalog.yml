@@ -267,7 +267,7 @@ jobs:
 
       - name: Open / update pull request
         if: steps.diff.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@v8.1.4
+        uses: peter-evans/create-pull-request@v8.1.5
         with:
           token: ${{ steps.token.outputs.token }}
           branch: catalog/sync-devices
