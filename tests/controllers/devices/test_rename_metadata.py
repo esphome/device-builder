@@ -205,6 +205,18 @@ async def test_completed_rename_drops_what_the_replaced_firmware_left(
     assert controller._metadata_store.get("livingroom.yaml") == {"ip": "192.168.1.50"}
 
 
+async def test_clear_live_state_drops_what_a_reverted_rename_compiled(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    """A new name that never replaced the old one keeps no record of its compile."""
+    controller = make_controller(tmp_path)
+    controller._metadata_store.update("livingroom.yaml", expected_config_hash="1234abcd")
+
+    controller.clear_live_state("livingroom.yaml")
+
+    assert controller._metadata_store.get("livingroom.yaml") == {}
+
+
 async def test_completed_rename_normalizes_new_name_with_extension(
     tmp_path: Path, make_controller: MakeControllerFactory
 ) -> None:
