@@ -403,7 +403,9 @@ def _local_device_display_for_job(
     devices_controller = getattr(controller._db, "devices", None)
     if devices_controller is None:
         return "", ""
-    device = devices_controller.get_by_configuration(job.configuration)
+    # A rename's new YAML isn't listed yet; the one it replaces is.
+    configuration = controller.state.staged_renames.get(job.configuration, job.configuration)
+    device = devices_controller.get_by_configuration(configuration)
     return (device.name, device.friendly_name) if device is not None else ("", "")
 
 

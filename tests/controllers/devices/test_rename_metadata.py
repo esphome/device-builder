@@ -187,6 +187,36 @@ async def test_completed_rename_clears_the_deployed_name_record(
     assert "deployed_name" not in controller._metadata_store.get("livingroom.yaml")
 
 
+async def test_completed_rename_drops_what_the_replaced_firmware_left(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    """The tail flashed a fresh build, so the renamed device asks for no further flash."""
+    controller = make_controller(tmp_path)
+    controller._metadata_store.update(
+        "kitchen.yaml",
+        ip="192.168.1.50",
+        deployed_config_hash="deadbeef",
+        deployed_version="2026.1.0",
+        queued_update=True,
+    )
+
+    await firmware_sync.migrate_metadata_then_scan(controller, "kitchen.yaml", "livingroom.yaml")
+
+    assert controller._metadata_store.get("livingroom.yaml") == {"ip": "192.168.1.50"}
+
+
+async def test_clear_live_state_drops_what_a_reverted_rename_compiled(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    """A new name that never replaced the old one keeps no record of its compile."""
+    controller = make_controller(tmp_path)
+    controller._metadata_store.update("livingroom.yaml", expected_config_hash="1234abcd")
+
+    controller.clear_live_state("livingroom.yaml")
+
+    assert controller._metadata_store.get("livingroom.yaml") == {}
+
+
 async def test_completed_rename_normalizes_new_name_with_extension(
     tmp_path: Path, make_controller: MakeControllerFactory
 ) -> None:

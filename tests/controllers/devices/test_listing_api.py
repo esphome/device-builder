@@ -190,6 +190,22 @@ def test_on_importable_added_stashes_and_fires_event(
     assert captured[0].data == {"device": adoptable}
 
 
+def test_on_importable_added_skips_a_device_being_renamed(
+    tmp_path: Path,
+    make_controller: MakeControllerFactory,
+    capture_devices_events: CaptureDevicesEventsFactory,
+) -> None:
+    """A renamed device that reboots before the swap ends isn't offered for adoption."""
+    controller = make_controller(tmp_path)
+    controller._db.firmware.state.staged_renames = {"livingroom.yaml": "kitchen.yaml"}
+    captured = capture_devices_events(controller, EventType.IMPORTABLE_DEVICE_ADDED)
+
+    controller._on_importable_added(_adoptable("livingroom"))
+
+    assert controller.state.import_result == {}
+    assert captured == []
+
+
 def test_on_importable_removed_drops_entry_and_fires_event(
     tmp_path: Path,
     make_controller: MakeControllerFactory,

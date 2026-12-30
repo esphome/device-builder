@@ -246,6 +246,10 @@ async def migrate_metadata_then_scan(
     """Move the renamed device's metadata before the scan rebuilds it."""
     # The tail flashed the new name; a completed RENAME reaches no other clear.
     controller._clear_deployed_name(old_configuration)
+    # These belong to the replaced firmware; moved along, the new row would want another flash.
+    controller._metadata_store.update(
+        old_configuration, deployed_config_hash="", deployed_version="", queued_update=False
+    )
     await migrate_metadata(controller, old_configuration, new_configuration)
     await rescan_renamed(controller, new_configuration)
 
@@ -268,9 +272,9 @@ async def migrate_metadata(
 
 async def rescan_renamed(controller: DevicesController, new_configuration: str) -> None:
     """Reload *new_configuration* and rescan so its migrated sidecar reaches RAM."""
-    # The renamed YAML was written before the migration (at queue time on
-    # the OTA path), so a poll scan has usually already indexed it
-    # label-less; force a reload so the migrated sidecar reaches RAM.
+    # The renamed YAML lands before the migration, so a poll scan may have
+    # indexed it label-less already; force a reload so the migrated sidecar
+    # reaches RAM.
     await controller._scanner.reload(new_configuration)
     await controller._scanner.scan()
 

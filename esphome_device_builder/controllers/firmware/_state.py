@@ -205,6 +205,10 @@ class FirmwareState:
     # chain's revert unlink (see ``rename_flow``).
     rename_fs_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
+    # New YAML -> old YAML of every rename chain that has neither swapped nor
+    # reverted yet; the device scan lists only the old one of such a pair.
+    staged_renames: dict[str, str] = field(default_factory=dict)
+
     # Remote build-server pool (see :class:`RemoteDispatchState`).
     remote_dispatch: RemoteDispatchState = field(default_factory=RemoteDispatchState)
 

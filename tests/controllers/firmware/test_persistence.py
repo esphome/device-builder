@@ -601,6 +601,21 @@ async def test_held_upload_cancels_when_prerequisite_is_gone(
     assert reader.state.upload_lane.queue.empty()
 
 
+async def test_rename_in_flight_stays_staged_after_restart(
+    tmp_path: Path,
+    firmware_controller_factory: FirmwareControllerFactory,
+    patch_runtime: None,
+) -> None:
+    """A resumed rename chain still keeps its new YAML out of the device scan."""
+    (tmp_path / "kitchen.yaml").write_text("esphome:\n  name: kitchen\n")
+    writer = _persistent_controller(firmware_controller_factory)
+    await writer.rename(configuration="kitchen.yaml", new_name="livingroom")
+
+    reader = await _restart(firmware_controller_factory)
+
+    assert reader.state.staged_renames == {"livingroom.yaml": "kitchen.yaml"}
+
+
 async def test_released_upload_runs_after_prerequisite_cleared_then_restart(
     tmp_path: Path,
     firmware_controller_factory: FirmwareControllerFactory,

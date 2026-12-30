@@ -186,6 +186,8 @@ async def load_jobs(controller: FirmwareController) -> None:
         _restore_job_entry(controller, job_data, active, to_migrate)
 
     for job in active:
+        if job.is_rename_tail:
+            controller.state.staged_renames[job.new_filename] = job.configuration
         _restore_to_lane(controller, job)
 
     if to_migrate:

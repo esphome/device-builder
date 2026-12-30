@@ -262,7 +262,11 @@ firmware/install {configuration} → QUEUED → RUNNING → output... → COMPLE
   StorageJSON. Any non-COMPLETED tail terminal reverts the chain — deletes
   the new YAML — via `rename_flow.on_job_terminal`, hooked at all three
   finalisation sites (`finalize_terminal`, the QUEUED-cancel branch,
-  restore-with-lost-prerequisite). `FirmwareState.rename_fs_lock` orders a
+  restore-with-lost-prerequisite). Until the swap or the revert,
+  `FirmwareState.staged_renames` pairs the new YAML with the one it
+  replaces: the device scan lists only the old one and the new name isn't
+  offered for adoption, so a running rename shows up as one device.
+  `FirmwareState.rename_fs_lock` orders a
   retry's supersede → write against the superseded chain's revert unlink;
   cancelling the tail cascades *up* to its compile. A persisted RENAME
   with no `depends_on` (pre-decomposition) still runs the fused
