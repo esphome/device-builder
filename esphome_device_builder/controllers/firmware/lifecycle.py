@@ -6,6 +6,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from ...helpers.process import terminate_subtree_with_grace
+from ...helpers.uncancellable import run_to_completion
 from ...models import EventType, FirmwareJob, JobStatus, JobType
 from . import rename_flow
 from .constants import (
@@ -79,7 +80,8 @@ async def end_run(controller: FirmwareController, job: FirmwareJob) -> None:
         if job.job_type not in _EPHEMERAL_JOB_TYPES:
             _trim_job_output(job)
         controller._prune_history()
-    await controller._persist_jobs()
+    # A finished job still RUNNING on disk would run again after a restart.
+    await run_to_completion(controller._persist_jobs(), name=f"save job {job.job_id}")
 
 
 def finalize_unexpected_error(
