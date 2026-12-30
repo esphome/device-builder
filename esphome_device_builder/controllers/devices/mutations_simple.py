@@ -252,7 +252,6 @@ async def rename_device(
         return in_place, content, not in_place and new_path.exists()
 
     in_place, content, target_taken = await run_in_executor(_read_and_probe)
-    old_meta = parse_esphome_meta(content)
 
     # Reject same-name renames up-front. Compare against the device's real
     # ``esphome.name``, not the filename stem: an uploaded config keeps its
@@ -260,7 +259,7 @@ async def rename_device(
     # a stem compare wrongly rejects the legitimate ``test_1`` -> ``test-1``
     # rename and wrongly accepts a real no-op whose filename differs from its
     # name.
-    old_name = resolved_device_name(old_meta, configuration)
+    old_name = resolved_device_name(parse_esphome_meta(content), configuration)
     if new_name == old_name:
         raise CommandError(
             ErrorCode.INVALID_ARGS,
@@ -269,12 +268,7 @@ async def rename_device(
 
     # Single rewrite + refusal point: offline, in-place, and the OTA chain
     # all retarget the name the same way.
-    new_content = rewrite_rename_content(content, new_name, remedy=RENAME_REMEDY)
-    if new_friendly_name is not None:
-        new_content = _upsert_friendly_name(new_content, new_friendly_name)
-    # Retarget a name-labelled fallback-AP ssid; a friendly-labelled
-    # one no-ops unless the friendly name changed too.
-    new_content = retarget_fallback_ap_ssid(new_content, old_meta, parse_esphome_meta(new_content))
+    new_content = renamed_yaml(content, new_name, new_friendly_name)
 
     # An in-place rename can't go through the OTA chain (same filename), so
     # it rewrites the name with no flash even when the caller wanted the OTA
@@ -306,6 +300,18 @@ async def rename_device(
         configuration=configuration, new_name=new_name, content=content, new_content=new_content
     )
     return {"configuration": new_filename, "job": head.to_dict(), "tail_job": tail.to_dict()}
+
+
+def renamed_yaml(content: str, new_name: str, new_friendly_name: str | None) -> str:
+    """Return *content* renamed to *new_name*, and to *new_friendly_name* unless ``None``."""
+    new_content = rewrite_rename_content(content, new_name, remedy=RENAME_REMEDY)
+    if new_friendly_name is not None:
+        new_content = _upsert_friendly_name(new_content, new_friendly_name)
+    # Retarget a name-labelled fallback-AP ssid; a friendly-labelled
+    # one no-ops unless the friendly name changed too.
+    return retarget_fallback_ap_ssid(
+        new_content, parse_esphome_meta(content), parse_esphome_meta(new_content)
+    )
 
 
 async def _config_only_rename(

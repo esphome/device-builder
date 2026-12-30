@@ -190,6 +190,8 @@ async def load_jobs(controller: FirmwareController) -> None:
             controller.state.staged_renames[job.new_filename] = job.configuration
         _restore_to_lane(controller, job)
 
+    _restore_finished_renames(controller)
+
     if to_migrate:
 
         def _migrate() -> None:
@@ -273,6 +275,18 @@ def read_job_output(job_id: str) -> list[str] | None:
         _LOGGER.warning("Failed to read job output sidecar for %s", job_id, exc_info=True)
         return None
     return _LINE_RE.findall(text)
+
+
+def _restore_finished_renames(controller: FirmwareController) -> None:
+    """Remember the finished renames whose old name no other device has taken."""
+    devices = controller._db.devices
+    if devices is None:
+        return
+    # Oldest first, so the newest rename of a name wins.
+    for job in sorted(controller.state.jobs.values(), key=attrgetter("created_at")):
+        finished = job.is_rename_tail and job.status is JobStatus.COMPLETED
+        if finished and devices.get_by_configuration(job.configuration) is None:
+            devices.state.renamed[job.configuration] = job
 
 
 def _metadata_dict(job: FirmwareJob) -> dict:

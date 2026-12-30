@@ -15,9 +15,11 @@ from esphome_device_builder.controllers._device_scanner import DeviceScanner
 from esphome_device_builder.controllers.devices import DevicesController
 from esphome_device_builder.controllers.devices._metadata_store import DeviceMetadataStore
 from esphome_device_builder.controllers.devices._shared_sidecar import SharedSidecarClient
+from esphome_device_builder.controllers.devices.mutations_simple import renamed_yaml
 from esphome_device_builder.controllers.firmware import persistence, rename_flow
 from esphome_device_builder.controllers.firmware.cli import build_command
 from esphome_device_builder.helpers.api import CommandError
+from esphome_device_builder.helpers.text import text_hash
 from esphome_device_builder.models import (
     ErrorCode,
     EventType,
@@ -553,6 +555,36 @@ async def test_rename_chain_uses_caller_supplied_content(
 
     written = (tmp_path / "livingroom.yaml").read_text(encoding="utf-8")
     assert "comment: threaded" in written
+
+
+@pytest.mark.parametrize(
+    ("friendly_name", "requested"),
+    [
+        pytest.param("Kitchen", "Living Room", id="requested"),
+        pytest.param("${devicename} light", None, id="follows_the_name"),
+    ],
+)
+async def test_rename_tail_remembers_the_old_yaml_and_a_requested_friendly_name(
+    tmp_path: Path,
+    firmware_controller_factory: FirmwareControllerFactory,
+    friendly_name: str,
+    requested: str | None,
+) -> None:
+    controller = firmware_controller_factory(with_queue=True)
+    content = (
+        "substitutions:\n  devicename: kitchen\n"
+        f"esphome:\n  name: ${{devicename}}\n  friendly_name: {friendly_name}\n"
+    )
+
+    _head, tail = await controller.rename_chain(
+        configuration="kitchen.yaml",
+        new_name="livingroom",
+        content=content,
+        new_content=renamed_yaml(content, "livingroom", requested),
+    )
+
+    assert tail.old_yaml_hash == text_hash(content)
+    assert tail.new_friendly_name == requested
 
 
 @pytest.mark.parametrize("boom", [OSError("read-only fs"), RuntimeError("wat")])

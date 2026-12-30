@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
 from esphome.helpers import write_file as atomic_write_file
@@ -19,6 +20,7 @@ from ...helpers.device_yaml import (
 )
 from ...helpers.hostname import default_mdns_address
 from ...helpers.storage_path import resolve_storage_path
+from ...helpers.text import text_hash
 from ...helpers.uncancellable import run_to_completion
 from ...helpers.yaml import rewrite_rename_content
 from ...models import FirmwareJob, JobStatus, JobType
@@ -69,8 +71,9 @@ async def begin_rename(
 
     new_path, existing = await run_in_executor(_read)
 
+    name_rewritten = rewrite_rename_content(existing, new_name, remedy=RENAME_REMEDY)
     if new_content is None:
-        new_content = rewrite_rename_content(existing, new_name, remedy=RENAME_REMEDY)
+        new_content = name_rewritten
     port = await resolve_old_device_address(
         controller, configuration, resolved_device_name(parse_esphome_meta(existing), configuration)
     )
@@ -94,6 +97,11 @@ async def begin_rename(
             port=port,
             depends_on=head.job_id,
         )
+        tail.old_yaml_hash = text_hash(existing)
+        friendly_name = parse_esphome_meta(new_content).friendly_name
+        # A friendly name built from the device name already follows the name's rewrite.
+        if friendly_name != parse_esphome_meta(name_rewritten).friendly_name:
+            tail.new_friendly_name = friendly_name
         exclude = frozenset({head.job_id, tail.job_id})
 
         async def _stage() -> None:
@@ -188,11 +196,13 @@ async def finalize_rename_swap(controller: FirmwareController, job: FirmwareJob)
     firmware, and failing here would revert-delete the matching YAML.
     """
     settings = controller._db.settings
+    devices = controller._db.devices
 
     try:
-        await run_in_executor(
-            lambda: remove_device_files(settings.rel_path(job.configuration), job.configuration)
-        )
+        async with devices.rename_swap(job) if devices is not None else nullcontext():
+            await run_in_executor(
+                lambda: remove_device_files(settings.rel_path(job.configuration), job.configuration)
+            )
     except Exception:
         _LOGGER.warning(
             "Rename %s -> %s flashed but the old files could not be removed",

@@ -259,7 +259,9 @@ firmware/install {configuration} → QUEUED → RUNNING → output... → COMPLE
   (`FirmwareJob.is_rename_tail`) that `esphome upload`s the **old** device
   address (resolved at enqueue: StorageJSON → scanner → mDNS default,
   stamped into `port`) on the upload lane, then drops the old YAML +
-  StorageJSON. Any non-COMPLETED tail terminal reverts the chain — deletes
+  StorageJSON. An edit saved to the old YAML during or after the rename is
+  kept in the new one (`controllers/devices/rename_edits.py`).
+  Any non-COMPLETED tail terminal reverts the chain — deletes
   the new YAML — via `rename_flow.on_job_terminal`, hooked at all three
   finalisation sites (`finalize_terminal`, the QUEUED-cancel branch,
   restore-with-lost-prerequisite). Until the swap or the revert,
@@ -833,7 +835,7 @@ The dashboard writes a small set of files into `<config_dir>` and `<data_dir>` a
 
 ### Config writes: per-file locks
 
-A write that replaces or removes an existing config YAML takes `DevicesController`'s per-file `asyncio.Lock`, held across the write *and* its version-history commit: the editor save, `rewrite_yaml` (guarded saves: `update_config` with `expected`, `add_component`, automations, the encryption-key rotation, the MCP write tools), create, the bundle import, config-only rename, archive / unarchive / delete, and `files/*` (`commit_file_change`). Exclusive creates of a new file (clone, adoption) and the firmware rename chain's file swap don't take it. The rules:
+A write that replaces or removes an existing config YAML takes `DevicesController`'s per-file `asyncio.Lock`, held across the write *and* its version-history commit: the editor save, `rewrite_yaml` (guarded saves: `update_config` with `expected`, `add_component`, automations, the encryption-key rotation, the MCP write tools), create, the bundle import, config-only rename, the firmware rename chain's file swap (`rename_swap`, both files), archive / unarchive / delete, and `files/*` (`commit_file_change`). Exclusive creates of a new file (clone, adoption) and the rename chain's up-front write and revert of the new YAML don't take it. The rules:
 
 * **One key per file.** `write_locks.yaml_lock_key` normalises the path lexically and case-folds it, so `Kitchen.yaml` and `kitchen.yaml` share a lock on case-insensitive filesystems. Multi-file writers take their locks through `yaml_write_locks`, which dedupes by key and sorts, so two writers can't deadlock on order or on a non-reentrant lock.
 * **Order with the secrets lock.** YAML locks come before `DeviceBuilder.secrets_write_lock`. The one path taking the secrets lock first, the whole-file save of a secrets file, then takes only that file's key, which no other path holds while waiting on the secrets lock: the bundle import leaves secrets files out of its lock set (it locks every other destination) and refuses a secrets file as its main config. Bundle imports also run one at a time (`_bundle_import_lock`): a second one is refused with `unavailable` rather than queued, so concurrent uploads can't each hold a buffer and a staging tree.
@@ -889,7 +891,7 @@ Baked into the ESPHome container. Legacy dashboard deprecated.
 
 ### HA encryption-key handoff
 
-**The push.** HA dynamically provisions Noise API keys onto keyless devices and pushes each one here (`POST /encryption-key`, name + key + optional MAC) so the dashboard and HA never hold competing keys — without the push, adoption used to mint a different key, the flash baked it in, and HA's stored PSK died. The endpoint is accepted only on the supervisor channel; a pushed key is spliced into the matching configured YAML (`controllers/devices/encryption_key.py`), stashed in the pending store for an unadopted name, and **kept in the pending store on every refusal** — no outcome destroys the only dashboard copy. HA re-pushes on every connect (its side never latches), so refusals that clear up (first install populating `loaded_integrations`, a warmed package cache) self-heal.
+**The push.** HA dynamically provisions Noise API keys onto keyless devices and pushes each one here (`POST /encryption-key`, name + key + optional MAC) so the dashboard and HA never hold competing keys — without the push, adoption used to mint a different key, the flash baked it in, and HA's stored PSK died. The endpoint is accepted only on the supervisor channel; a pushed key is spliced into the matching configured YAML (`controllers/devices/encryption_key.py`), stashed in the pending store for an unadopted name, and **kept in the pending store on every refusal** — no outcome destroys the only dashboard copy. HA re-pushes on every connect (its side never latches), so refusals that clear up (first install populating `loaded_integrations`, a warmed package cache, a finished rename) self-heal.
 
 **Resolving a configuration.** `controllers/devices/resolve.py` is the one home: `resolve_config` runs ESPHome's YAML loader in an executor and hands off to `esphome config` only when that left deferred work (an unmerged package, an `!include` / `!remove` / `!extend` marker, a top-level block whose value is still a substitution string that esphome's Jinja pass would expand into structure, or an unparsable file); `resolve_config_subprocess` is the subprocess alone. `resolve_config` answers `(config, resolved)`: when neither route works it hands back the loader's own merge flagged unresolved, and `spawn=False` skips the subprocess leg.
 

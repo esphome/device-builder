@@ -137,6 +137,27 @@ async def test_set_encryption_key_keeps_the_key_when_the_config_vanished(
     assert ctrl._pending_keys.get("kitchen") == {"key": KEY}
 
 
+async def test_set_encryption_key_waits_while_a_rename_flashes_the_device(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    ctrl = make_controller(tmp_path, with_state_monitor=True)
+    _configure(ctrl, tmp_path, API_KEY_YAML)
+    firmware_state = ctrl._db.firmware.state
+    firmware_state.staged_renames = {"livingroom.yaml": "kitchen.yaml"}
+
+    assert await ctrl.set_encryption_key(name="kitchen", key=KEY) == {
+        "result": "not_writable",
+        "configurations": ["kitchen.yaml"],
+        "reason": "kitchen.yaml is being renamed; the key was kept for a later attempt",
+    }
+    assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == API_KEY_YAML
+    assert ctrl._pending_keys.get("kitchen") == {"key": KEY}
+
+    firmware_state.staged_renames = {}
+    result = await ctrl.set_encryption_key(name="kitchen", key=KEY)
+    assert result["result"] == "updated"
+
+
 async def test_set_encryption_key_same_key_is_unchanged_no_write(
     tmp_path: Path,
     make_controller: MakeControllerFactory,

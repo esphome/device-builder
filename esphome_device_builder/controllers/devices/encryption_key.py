@@ -188,6 +188,9 @@ async def _apply_to_device(
             f"unavailable){_KEPT_SUFFIX}"
         )
         return KeyHandoffResult.NOT_WRITABLE, reason
+    # The firmware a rename flashes was built without this key.
+    if configuration in controller._get_staged_renames().values():
+        raise CommandError(ErrorCode.PRECONDITION_FAILED, f"{configuration} is being renamed")
     await persist_if_unchanged(
         controller,
         configuration,

@@ -53,6 +53,8 @@ resolving after the subpackage split. Submodules:
   linearly, no mixin protocol.
 - ``reachability`` — per-device reachability streaming + the
   on-subscription mDNS A-record refresh loop.
+- ``rename_edits`` — carries edits saved to a device's old YAML
+  during or after an OTA rename over to the renamed one.
 - ``scan_change`` — scan-handler backbone: forwards ADDED /
   UPDATED / REMOVED scanner changes onto the event bus and
   fans out side effects (mDNS probe, regen scheduling,

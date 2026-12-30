@@ -76,6 +76,7 @@ from . import (
     mutations_yaml,
     reachability,
     refine,
+    rename_edits,
     scan_change,
     search,
     state_callbacks,
@@ -96,8 +97,10 @@ from .metadata import DeviceMetadataBase
 from .write_locks import yaml_lock_key
 
 if TYPE_CHECKING:
+    from contextlib import AbstractAsyncContextManager
+
     from ...device_builder import DeviceBuilder
-    from ...models import AdoptableDevice, BoardCatalogEntry
+    from ...models import AdoptableDevice, BoardCatalogEntry, FirmwareJob
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -923,8 +926,7 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
                 self, configuration, content, expected=expected, message=message
             )
             return
-        await self._refuse_name_twin(configuration)
-        await self._persist_yaml_mutation(configuration, content, message=message)
+        await rename_edits.save_device_yaml(self, configuration, content)
 
     async def _refuse_name_twin(self, configuration: str) -> None:
         """Refuse a write that creates a device file another device's name already has."""
@@ -969,6 +971,10 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
             return result
 
         return await run_to_completion(_locked(), name=f"rewrite {configuration}")
+
+    def rename_swap(self, job: FirmwareJob) -> AbstractAsyncContextManager[None]:
+        """Wrap the removal of a renamed device's old files; its edits are carried over first."""
+        return rename_edits.rename_swap(self, job)
 
     def _schedule_storage_regenerate(self, configuration: str) -> None:
         storage_regen.schedule(self, configuration)
