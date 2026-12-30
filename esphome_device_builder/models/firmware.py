@@ -207,8 +207,9 @@ class FirmwareJob(DashboardModel):
     # The friendly name a rename also sets, and the one it replaces; ``None`` when it sets none.
     new_friendly_name: str | None = None
     old_friendly_name: str | None = None
-    # ``text_hash`` of the YAML a rename started from; empty when unknown.
+    # ``text_hash`` of the YAML a rename started from, and of the one it wrote; empty when unknown.
     old_yaml_hash: str = ""
+    new_yaml_hash: str = ""
     # job_id of a prerequisite job that must complete successfully before
     # this one runs; empty for independent jobs. Set on the UPLOAD half of
     # an install chain (``depends_on`` the COMPILE job): the upload is held

@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ...helpers.api import CommandError
 from ...helpers.async_ import run_in_executor
+from ...helpers.config_layout import canonical_configuration
 from ...helpers.device_config import read_device_config
 from ...helpers.device_yaml import parse_esphome_meta
 from ...helpers.text import text_hash
 from ...helpers.yaml import write_user_yaml
 from ...models import ErrorCode, FirmwareJob
+from .helpers import persist_if_unchanged
 from .mutations_simple import renamed_yaml
 from .write_locks import yaml_write_locks
 
@@ -31,38 +34,69 @@ async def rename_swap(controller: DevicesController, job: FirmwareJob) -> AsyncI
                 job.new_filename, f"Keep edits of {job.configuration} in {job.new_filename}"
             )
             controller._after_yaml_write(job.new_filename)
+        device = controller.get_by_configuration(job.configuration)
         yield
-        controller.state.renamed[job.configuration] = job
+        if device is not None:
+            controller._pending_keys.rename(device.name, job.new_name)
+        _remember(controller.state.renamed, job)
 
 
-async def save_device_yaml(controller: DevicesController, configuration: str, content: str) -> None:
+async def save_device_yaml(
+    controller: DevicesController, configuration: str, content: str, expected: str | None = None
+) -> None:
     """Save *content*, to the renamed YAML once a rename has removed *configuration*."""
+    configuration = await run_in_executor(
+        canonical_configuration, controller._db.settings.config_dir, configuration
+    )
     being_renamed = configuration in controller._get_staged_renames().values()
-    if not being_renamed and configuration not in controller.state.renamed:
+    replaced = being_renamed or configuration in controller.state.renamed
+    if expected is None and not replaced:
         await controller._refuse_name_twin(configuration)
         await controller._persist_yaml_mutation(
             configuration, content, message=f"Edit {configuration}"
         )
         return
     try:
-        await _replace(controller, configuration, content)
+        await _replace(controller, configuration, content, expected)
     except CommandError as err:
         job = controller.state.renamed.get(configuration)
         if job is None or err.code is not ErrorCode.NOT_FOUND:
             raise
-        await _replace(controller, job.new_filename, _renamed(content, job))
+        if expected is not None:
+            expected = _renamed(expected, job)
+        await _replace(controller, job.new_filename, _renamed(content, job), expected)
 
 
 def _carry_edits_over(settings: DashboardSettings, job: FirmwareJob) -> bool:
     """Write an edited old YAML, renamed, over the new one; True when it did. Blocking."""
-    old_path = settings.rel_path(job.configuration)
-    if not job.old_yaml_hash or not old_path.exists():
+    old_path, new_path = settings.rel_path(job.configuration), settings.rel_path(job.new_filename)
+    if not old_path.exists():
         return False
     content = read_device_config(old_path, job.configuration)
     if text_hash(content) == job.old_yaml_hash:
         return False
-    write_user_yaml(settings.rel_path(job.new_filename), _renamed(content, job))
+    renamed, current = _renamed(content, job), read_device_config(new_path, job.new_filename)
+    if renamed == current:
+        return False
+    if text_hash(current) != job.new_yaml_hash:
+        msg = f"{job.configuration} and {job.new_filename} both changed; keeping both"
+        raise CommandError(ErrorCode.PRECONDITION_FAILED, msg)
+    write_user_yaml(new_path, renamed)
     return True
+
+
+def _remember(renamed: dict[str, FirmwareJob | None], job: FirmwareJob) -> None:
+    """Record finished *job*; names an earlier rename freed lead to its new name too."""
+    for name, earlier in renamed.items():
+        if earlier is None or earlier.new_filename != job.configuration:
+            continue
+        old, new = earlier.old_friendly_name, earlier.new_friendly_name
+        renamed[name] = replace(
+            job,
+            old_friendly_name=job.old_friendly_name if new is None else old,
+            new_friendly_name=new if job.new_friendly_name is None else job.new_friendly_name,
+        )
+    renamed[job.configuration] = job
 
 
 def _renamed(content: str, job: FirmwareJob) -> str:
@@ -71,8 +105,14 @@ def _renamed(content: str, job: FirmwareJob) -> str:
     return renamed_yaml(content, job.new_name, None if edited else job.new_friendly_name)
 
 
-async def _replace(controller: DevicesController, configuration: str, content: str) -> None:
+async def _replace(
+    controller: DevicesController, configuration: str, content: str, expected: str | None
+) -> None:
     """Save *content* over an existing *configuration*; ``NOT_FOUND`` when it is gone."""
-    await controller.rewrite_yaml(
-        configuration, lambda _current: (content, None), message=f"Edit {configuration}"
-    )
+    message = f"Edit {configuration}"
+    if expected is not None:
+        await persist_if_unchanged(
+            controller, configuration, content, expected=expected, message=message
+        )
+        return
+    await controller.rewrite_yaml(configuration, lambda _current: (content, None), message=message)

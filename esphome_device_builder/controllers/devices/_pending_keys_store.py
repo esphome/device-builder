@@ -100,5 +100,11 @@ class PendingKeysStore:
             self._store.async_delay_save(self._snapshot, delay=_SAVE_DELAY)
         return entry
 
+    def rename(self, old_name: str, new_name: str) -> None:
+        """Move *old_name*'s entry to *new_name*, unless that has one of its own."""
+        entry = self.pop(old_name)
+        if entry is not None and new_name not in self._state:
+            self._state[new_name] = entry
+
     def _snapshot(self) -> dict[str, dict[str, str]]:
         return dict(self._state)

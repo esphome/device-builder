@@ -98,6 +98,7 @@ async def begin_rename(
             depends_on=head.job_id,
         )
         tail.old_yaml_hash = text_hash(existing)
+        tail.new_yaml_hash = text_hash(new_content)
         friendly_name = parse_esphome_meta(new_content).friendly_name
         # A friendly name built from the device name already follows the name's rewrite.
         if friendly_name != parse_esphome_meta(name_rewritten).friendly_name:

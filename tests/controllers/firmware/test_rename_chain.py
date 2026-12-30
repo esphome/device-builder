@@ -584,6 +584,8 @@ async def test_rename_tail_remembers_the_old_yaml_and_a_requested_friendly_name(
     )
 
     assert tail.old_yaml_hash == text_hash(content)
+    written = (tmp_path / "livingroom.yaml").read_text(encoding="utf-8")
+    assert tail.new_yaml_hash == text_hash(written)
     assert tail.new_friendly_name == requested
     assert tail.old_friendly_name == (friendly_name if requested else None)
 

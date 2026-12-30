@@ -37,6 +37,7 @@ def _rename_tail(old_yaml_hash: str = text_hash(_OLD)) -> FirmwareJob:
         new_friendly_name="Living Room",
         old_friendly_name="Kitchen",
         old_yaml_hash=old_yaml_hash,
+        new_yaml_hash=text_hash(_NEW),
     )
 
 
@@ -73,7 +74,7 @@ async def test_swap_carries_an_edit_of_the_old_yaml_over(
     ("old_yaml", "old_yaml_hash"),
     [
         pytest.param(_OLD, text_hash(_OLD), id="old_yaml_unchanged"),
-        pytest.param(f"{_OLD}logger:\n", "", id="hash_unknown"),
+        pytest.param(f"{_OLD}api:\n", text_hash(_OLD), id="same_edit_in_both"),
         pytest.param(None, text_hash(_OLD), id="old_yaml_gone"),
     ],
 )
@@ -96,6 +97,27 @@ async def test_swap_keeps_the_new_yaml_when_no_edit_of_the_old_one_is_known(
     assert not (tmp_path / "kitchen.yaml").exists()
     commit.assert_not_awaited()
     assert "could not be removed" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("old_yaml_hash", "new_yaml"),
+    [
+        pytest.param(text_hash(_OLD), f"{_NEW}api:\n", id="both_edited"),
+        pytest.param("", _NEW, id="job_of_an_older_version"),
+    ],
+)
+async def test_swap_keeps_both_yamls_when_one_would_overwrite_the_other(
+    tmp_path: Path, make_controller: MakeControllerFactory, old_yaml_hash: str, new_yaml: str
+) -> None:
+    controller = make_controller(tmp_path)
+    (tmp_path / "kitchen.yaml").write_text(f"{_OLD}logger:\n", encoding="utf-8")
+    (tmp_path / "livingroom.yaml").write_text(new_yaml, encoding="utf-8")
+    job = replace(_rename_tail(old_yaml_hash), new_yaml_hash=old_yaml_hash and text_hash(_NEW))
+
+    await _finish_rename(controller, job)
+
+    assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == f"{_OLD}logger:\n"
+    assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == new_yaml
 
 
 async def test_an_old_yaml_the_rename_cannot_be_applied_to_stays_a_device_of_its_own(
@@ -180,6 +202,99 @@ async def test_a_save_cancelled_during_the_swap_still_reaches_the_renamed_yaml(
     await quiesce_uncancellable(timeout=5)
 
     assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}logger:\n"
+
+
+async def test_a_save_under_another_spelling_reaches_the_renamed_yaml(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    controller = make_controller(tmp_path)
+    controller.state.renamed["kitchen.yaml"] = _rename_tail()
+    (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
+
+    await controller.update_config(configuration="./kitchen.yaml", content=f"{_OLD}api:\n")
+
+    assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}api:\n"
+    assert not (tmp_path / "kitchen.yaml").exists()
+
+
+async def test_a_guarded_save_reaches_the_renamed_yaml_only_while_it_is_unchanged(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    controller = make_controller(tmp_path)
+    controller.state.renamed["kitchen.yaml"] = _rename_tail()
+    (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
+
+    await controller.update_config(
+        configuration="kitchen.yaml", content=f"{_OLD}api:\n", expected=_OLD
+    )
+    assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}api:\n"
+
+    with pytest.raises(CommandError) as err:
+        await controller.update_config(
+            configuration="kitchen.yaml", content=f"{_OLD}logger:\n", expected=_OLD
+        )
+    assert err.value.code is ErrorCode.PRECONDITION_FAILED
+    assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}api:\n"
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        pytest.param(("Kitchen", "Living Room"), ("Living Room", "Den"), "Den", id="set_twice"),
+        pytest.param(("Kitchen", "Living Room"), (None, None), "Living Room", id="set_first"),
+        pytest.param((None, None), ("Kitchen", "Den"), "Den", id="set_last"),
+    ],
+)
+async def test_a_save_under_the_first_name_follows_a_second_rename(
+    tmp_path: Path,
+    make_controller: MakeControllerFactory,
+    first: tuple[str | None, str | None],
+    second: tuple[str | None, str | None],
+    expected: str,
+) -> None:
+    controller = make_controller(tmp_path, with_state_monitor=True)
+    den = tmp_path / "den.yaml"
+    den.write_text("esphome:\n  name: den\n", encoding="utf-8")
+    old, new = first
+    controller.state.renamed = {
+        "kitchen.yaml": replace(_rename_tail(), old_friendly_name=old, new_friendly_name=new),
+        "attic.yaml": None,
+    }
+    old, new = second
+    again = replace(
+        _rename_tail(),
+        configuration="livingroom.yaml",
+        new_name="den",
+        old_friendly_name=old,
+        new_friendly_name=new,
+    )
+
+    await _finish_rename(controller, again)
+    controller._on_scan_change(ScanChange.REMOVED, make_device("livingroom"))
+    await controller.update_config(configuration="kitchen.yaml", content=f"{_OLD}api:\n")
+
+    saved = den.read_text(encoding="utf-8")
+    assert saved == f"esphome:\n  name: den\n  friendly_name: {expected}\napi:\n"
+    assert controller.state.renamed["attic.yaml"] is None
+
+
+@pytest.mark.parametrize("own_key", [None, "newer"], ids=["moved", "newer_key_kept"])
+async def test_a_key_waiting_under_the_old_name_moves_to_the_new_one(
+    tmp_path: Path, make_controller: MakeControllerFactory, own_key: str | None
+) -> None:
+    controller = make_controller(tmp_path)
+    (tmp_path / "kitchen.yaml").write_text(_OLD, encoding="utf-8")
+    (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
+    controller._pending_keys.set("kitchen", "refused during the rename")
+    if own_key:
+        controller._pending_keys.set("livingroom", own_key)
+
+    with patch.object(controller, "get_by_configuration", return_value=make_device("kitchen")):
+        await _finish_rename(controller, _rename_tail())
+
+    assert controller._pending_keys.get("kitchen") is None
+    key = own_key or "refused during the rename"
+    assert controller._pending_keys.get("livingroom") == {"key": key}
 
 
 async def test_a_save_is_refused_when_the_renamed_yaml_is_gone_too(

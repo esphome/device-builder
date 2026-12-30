@@ -251,7 +251,11 @@ async def rename_device(
             refuse_nested_name_clash(settings.config_dir, new_filename)
         return in_place, content, not in_place and new_path.exists()
 
-    in_place, content, target_taken = await run_in_executor(_read_and_probe)
+    # Behind a write in progress, so the rename starts from its result.
+    async with controller._yaml_write_lock(configuration):
+        in_place, content, target_taken = await run_in_executor(_read_and_probe)
+        if not (config_only or in_place):
+            controller.state.renaming.add(configuration)
 
     # Reject same-name renames up-front. Compare against the device's real
     # ``esphome.name``, not the filename stem: an uploaded config keeps its

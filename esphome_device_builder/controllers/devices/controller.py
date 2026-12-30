@@ -91,7 +91,7 @@ from ._pending_keys_store import PendingKeysStore
 from ._shared_sidecar import SharedSidecarClient
 from ._state import DevicesState
 from ._yaml_search_cache import YamlSearchCache
-from .helpers import _build_address_cache_args, persist_if_unchanged, refuse_empty_write
+from .helpers import _build_address_cache_args, refuse_empty_write
 from .import_upload import UploadTokens
 from .metadata import DeviceMetadataBase
 from .write_locks import yaml_lock_key
@@ -627,13 +627,16 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
         an offline device. ``new_friendly_name`` retargets
         ``esphome.friendly_name`` in the same write.
         """
-        return await mutations_simple.rename_device(
-            self,
-            configuration=configuration,
-            new_name=new_name,
-            config_only=config_only,
-            new_friendly_name=new_friendly_name,
-        )
+        try:
+            return await mutations_simple.rename_device(
+                self,
+                configuration=configuration,
+                new_name=new_name,
+                config_only=config_only,
+                new_friendly_name=new_friendly_name,
+            )
+        finally:
+            self.state.renaming.discard(configuration)
 
     @api_command("devices/clone")
     async def clone_device(
@@ -920,15 +923,9 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
             return
         if is_empty:
             refuse_empty_write(configuration)
-        message = f"Edit {configuration}"
-        if expected is not None:
-            await persist_if_unchanged(
-                self, configuration, content, expected=expected, message=message
-            )
-            return
         # The whole save: a cancel must not stop it between the old YAML and the renamed one.
         await run_to_completion(
-            rename_edits.save_device_yaml(self, configuration, content),
+            rename_edits.save_device_yaml(self, configuration, content, expected),
             name=f"write {configuration}",
         )
 
