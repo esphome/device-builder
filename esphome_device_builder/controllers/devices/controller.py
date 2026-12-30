@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -202,6 +202,7 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
             make_metadata_resolver=self._make_metadata_resolver,
             on_change=self._on_scan_change,
             derive_board_id=self._derive_board_id,
+            get_staged_renames=self._get_staged_renames,
         )
         # Single-worker build-size refresher. Bulk operations
         # (clean / delete N devices in a row, fleet-wide startup
@@ -1154,6 +1155,11 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
     def _get_devices(self) -> list[Device]:
         """Bridge for the state monitor (``self._scanner.devices`` is a property)."""
         return self._scanner.devices
+
+    def _get_staged_renames(self) -> Mapping[str, str]:
+        """Map new YAML to old YAML for every rename still in flight."""
+        firmware = self._db.firmware
+        return firmware.state.staged_renames if firmware is not None else {}
 
     def _fire_device_updated(self, device: Device) -> None:
         """Broadcast ``DEVICE_UPDATED`` for *device* on the event bus."""

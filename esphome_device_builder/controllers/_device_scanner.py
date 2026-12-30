@@ -321,11 +321,13 @@ class DeviceScanner(WakeWorker[str]):
         make_metadata_resolver: MetadataResolverFactory,
         on_change: ScanCallback,
         derive_board_id: BoardIdDeriver,
+        get_staged_renames: Callable[[], Mapping[str, str]] = dict,
     ) -> None:
         super().__init__()
         self._config_dir = config_dir
         self._make_metadata_resolver = make_metadata_resolver
         self._derive_board_id = derive_board_id
+        self._get_staged_renames = get_staged_renames
         self._on_change = on_change
         self._index = _DeviceIndex()
         self._lock = asyncio.Lock()
@@ -464,9 +466,16 @@ class DeviceScanner(WakeWorker[str]):
                 _LOGGER.debug("Background reload of %s returned no update", filename)
 
     async def _do_scan(self, *, shallow: bool = False) -> None:
+        staged = dict(self._get_staged_renames())
         path_to_cache_key = await run_in_executor(
             partial(self._build_cache_keys, self._known_dependencies())
         )
+        # A rename's new YAML isn't a device until it replaces the old one. Read on both
+        # sides of the listing, so a rename that starts or ends meanwhile counts too.
+        staged.update(self._get_staged_renames())
+        for new, old in staged.items():
+            if self._config_dir / old in path_to_cache_key:
+                path_to_cache_key.pop(self._config_dir / new, None)
 
         old_paths = set(self._index.by_path.keys())
         new_paths = set(path_to_cache_key.keys())

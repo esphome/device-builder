@@ -181,6 +181,10 @@ class DeviceMetadataBase(DeviceBuilderBase):
         if stamped:
             _LOGGER.info("Back-filled board_id_user_set on %d pre-flag picks", stamped)
 
+    def clear_live_state(self, configuration: str) -> None:
+        """Drop everything the live-state store holds for *configuration*."""
+        self._metadata_store.clear_volatile(configuration)
+
     def _derive_board_id(self, platform: str, pio_board: str, variant: str) -> str:
         """Catalog id for ``(platform, board, variant)``; ``""`` on a miss."""
         if self._db.boards is None:

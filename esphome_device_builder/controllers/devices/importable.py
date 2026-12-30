@@ -15,6 +15,7 @@ from ...helpers.async_ import run_in_executor
 from ...helpers.atomic_io import atomic_write_exclusive
 from ...helpers.config_layout import refuse_nested_name_clash
 from ...helpers.device_yaml import (
+    configuration_filename,
     generate_adoption_yaml,
     get_ota_encryption_key,
     ota_encryption_block_unresolved,
@@ -196,6 +197,9 @@ async def toggle_ignore(controller: DevicesController, *, name: str, ignore: boo
 
 def on_importable_added(controller: DevicesController, device: AdoptableDevice) -> None:
     """Stash a newly-discovered importable device and notify subscribers."""
+    if configuration_filename(device.name) in controller._get_staged_renames():
+        # A renamed device can announce its new name before the swap lists it.
+        return
     controller.state.import_result[device.name] = device
     controller._db.bus.fire(
         EventType.IMPORTABLE_DEVICE_ADDED, ImportableDeviceAddedData(device=device)

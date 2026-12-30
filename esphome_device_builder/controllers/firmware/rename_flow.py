@@ -108,6 +108,7 @@ async def begin_rename(
             # cascades into the revert — self-healing, not a stranded file.
             await controller._persist_jobs()
             await run_in_executor(atomic_write_file, new_path, new_content)
+            controller.state.staged_renames[new_filename] = configuration
 
         await factories.commit_chain(
             controller,
@@ -185,6 +186,7 @@ async def finalize_rename_swap(controller: FirmwareController, job: FirmwareJob)
             job.new_name,
             exc_info=True,
         )
+    controller.state.staged_renames.pop(job.new_filename, None)
 
 
 def on_job_terminal(controller: FirmwareController, job: FirmwareJob) -> None:
@@ -219,7 +221,11 @@ async def revert_rename(controller: FirmwareController, job: FirmwareJob) -> Non
             # Background task; a failed unlink must log, not vanish.
             _LOGGER.warning("Rename revert could not remove %s", new_filename, exc_info=True)
             return
+        finally:
+            controller.state.staged_renames.pop(new_filename, None)
     _LOGGER.info("Rename of %s reverted; removed %s", job.configuration, new_filename)
     devices = controller._db.devices
     if devices is not None:
+        # Never listed, so no scan removal clears what its compile stored.
+        devices.clear_live_state(new_filename)
         await devices.reload_configuration(new_filename)

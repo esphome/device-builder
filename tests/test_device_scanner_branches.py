@@ -698,3 +698,33 @@ async def test_reload_keeps_dependency_keys_so_the_next_scan_is_quiet(tmp_path: 
     assert events == []
     stat = package.stat()
     assert scanner._index.cache_key(kitchen)[4] == ((stat.st_mtime_ns, stat.st_size),)
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param({}, {"livingroom.yaml": "kitchen.yaml"}, id="starts"),
+        pytest.param({"livingroom.yaml": "kitchen.yaml"}, {}, id="ends"),
+    ],
+)
+async def test_scan_lists_one_device_when_a_rename_moves_on_mid_listing(
+    tmp_path: Path, before: dict[str, str], after: dict[str, str]
+) -> None:
+    """A rename that starts or ends while the dir is being read still hides its new YAML."""
+    _write_yaml(tmp_path, "kitchen")
+    _write_yaml(tmp_path, "livingroom")
+    scanner, _ = _make_scanner(tmp_path)
+    staged = dict(before)
+    scanner._get_staged_renames = lambda: staged
+    build_cache_keys = scanner._build_cache_keys
+
+    def _list_then_move_on(*args: Any) -> Any:
+        listing = build_cache_keys(*args)
+        staged.clear()
+        staged.update(after)
+        return listing
+
+    with patch.object(scanner, "_build_cache_keys", _list_then_move_on):
+        await scanner.scan()
+
+    assert [d.configuration for d in scanner.devices] == ["kitchen.yaml"]
