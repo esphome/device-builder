@@ -101,9 +101,9 @@ class PendingKeysStore:
         return entry
 
     def rename(self, old_name: str, new_name: str) -> None:
-        """Move *old_name*'s entry to *new_name*, unless that has one of its own."""
+        """Move *old_name*'s entry, if any, to *new_name*."""
         entry = self.pop(old_name)
-        if entry is not None and new_name not in self._state:
+        if entry is not None:
             self._state[new_name] = entry
 
     def _snapshot(self) -> dict[str, dict[str, str]]:

@@ -627,16 +627,13 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
         an offline device. ``new_friendly_name`` retargets
         ``esphome.friendly_name`` in the same write.
         """
-        try:
-            return await mutations_simple.rename_device(
-                self,
-                configuration=configuration,
-                new_name=new_name,
-                config_only=config_only,
-                new_friendly_name=new_friendly_name,
-            )
-        finally:
-            self.state.renaming.discard(configuration)
+        return await mutations_simple.rename_device(
+            self,
+            configuration=configuration,
+            new_name=new_name,
+            config_only=config_only,
+            new_friendly_name=new_friendly_name,
+        )
 
     @api_command("devices/clone")
     async def clone_device(

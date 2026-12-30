@@ -97,13 +97,13 @@ async def begin_rename(
             port=port,
             depends_on=head.job_id,
         )
+        tail.old_friendly_name = parse_esphome_meta(existing).friendly_name
         tail.old_yaml_hash = text_hash(existing)
         tail.new_yaml_hash = text_hash(new_content)
         friendly_name = parse_esphome_meta(new_content).friendly_name
         # A friendly name built from the device name already follows the name's rewrite.
         if friendly_name != parse_esphome_meta(name_rewritten).friendly_name:
             tail.new_friendly_name = friendly_name
-            tail.old_friendly_name = parse_esphome_meta(existing).friendly_name
         exclude = frozenset({head.job_id, tail.job_id})
 
         async def _stage() -> None:

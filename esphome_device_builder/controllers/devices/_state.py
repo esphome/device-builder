@@ -110,7 +110,7 @@ class DevicesState:
     # ``__contains__`` and the store snapshots it at construction time.
     ignored_devices: set[str] = field(default_factory=set)
     adopting: set[str] = field(default_factory=set)
-    # Configurations read for a rename that flashes, until its jobs are queued.
+    # Lock keys of the YAMLs read for a rename that flashes, until its jobs are queued.
     renaming: set[str] = field(default_factory=set)
 
     # The rename that removed a configuration, until another device takes that name;

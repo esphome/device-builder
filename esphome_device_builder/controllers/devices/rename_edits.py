@@ -90,11 +90,11 @@ def _remember(renamed: dict[str, FirmwareJob | None], job: FirmwareJob) -> None:
     for name, earlier in renamed.items():
         if earlier is None or earlier.new_filename != job.configuration:
             continue
-        old, new = earlier.old_friendly_name, earlier.new_friendly_name
+        new = job.new_friendly_name
         renamed[name] = replace(
             job,
-            old_friendly_name=job.old_friendly_name if new is None else old,
-            new_friendly_name=new if job.new_friendly_name is None else job.new_friendly_name,
+            old_friendly_name=earlier.old_friendly_name,
+            new_friendly_name=earlier.new_friendly_name if new is None else new,
         )
     renamed[job.configuration] = job
 

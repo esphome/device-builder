@@ -240,33 +240,31 @@ async def test_a_guarded_save_reaches_the_renamed_yaml_only_while_it_is_unchange
 @pytest.mark.parametrize(
     ("first", "second", "expected"),
     [
-        pytest.param(("Kitchen", "Living Room"), ("Living Room", "Den"), "Den", id="set_twice"),
-        pytest.param(("Kitchen", "Living Room"), (None, None), "Living Room", id="set_first"),
-        pytest.param((None, None), ("Kitchen", "Den"), "Den", id="set_last"),
+        pytest.param("Living Room", "Den", "Den", id="set_twice"),
+        pytest.param("Living Room", None, "Living Room", id="set_first"),
+        pytest.param(None, "Den", "Den", id="set_last"),
     ],
 )
 async def test_a_save_under_the_first_name_follows_a_second_rename(
     tmp_path: Path,
     make_controller: MakeControllerFactory,
-    first: tuple[str | None, str | None],
-    second: tuple[str | None, str | None],
+    first: str | None,
+    second: str | None,
     expected: str,
 ) -> None:
     controller = make_controller(tmp_path, with_state_monitor=True)
     den = tmp_path / "den.yaml"
     den.write_text("esphome:\n  name: den\n", encoding="utf-8")
-    old, new = first
     controller.state.renamed = {
-        "kitchen.yaml": replace(_rename_tail(), old_friendly_name=old, new_friendly_name=new),
+        "kitchen.yaml": replace(_rename_tail(), new_friendly_name=first),
         "attic.yaml": None,
     }
-    old, new = second
     again = replace(
         _rename_tail(),
         configuration="livingroom.yaml",
         new_name="den",
-        old_friendly_name=old,
-        new_friendly_name=new,
+        old_friendly_name="Its name after the first rename",
+        new_friendly_name=second,
     )
 
     await _finish_rename(controller, again)
@@ -278,23 +276,20 @@ async def test_a_save_under_the_first_name_follows_a_second_rename(
     assert controller.state.renamed["attic.yaml"] is None
 
 
-@pytest.mark.parametrize("own_key", [None, "newer"], ids=["moved", "newer_key_kept"])
 async def test_a_key_waiting_under_the_old_name_moves_to_the_new_one(
-    tmp_path: Path, make_controller: MakeControllerFactory, own_key: str | None
+    tmp_path: Path, make_controller: MakeControllerFactory
 ) -> None:
     controller = make_controller(tmp_path)
     (tmp_path / "kitchen.yaml").write_text(_OLD, encoding="utf-8")
     (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
     controller._pending_keys.set("kitchen", "refused during the rename")
-    if own_key:
-        controller._pending_keys.set("livingroom", own_key)
+    controller._pending_keys.set("livingroom", "left by an earlier device")
 
     with patch.object(controller, "get_by_configuration", return_value=make_device("kitchen")):
         await _finish_rename(controller, _rename_tail())
 
     assert controller._pending_keys.get("kitchen") is None
-    key = own_key or "refused during the rename"
-    assert controller._pending_keys.get("livingroom") == {"key": key}
+    assert controller._pending_keys.get("livingroom") == {"key": "refused during the rename"}
 
 
 async def test_a_save_is_refused_when_the_renamed_yaml_is_gone_too(

@@ -35,6 +35,7 @@ from ...models import ErrorCode
 from .encryption_key_lookup import get_resolved_api_and_ota_keys
 from .helpers import persist_if_unchanged, require_unchanged
 from .resolve import resolve_config_subprocess
+from .write_locks import yaml_lock_key
 
 if TYPE_CHECKING:
     from ...models import Device
@@ -217,7 +218,7 @@ def _require_unchanged_and_not_renamed(
 ) -> None:
     """Refuse a key for a device being renamed, as its new firmware is built without it."""
     staged = controller._get_staged_renames().values()
-    if configuration in controller.state.renaming or configuration in staged:
+    if yaml_lock_key(configuration) in controller.state.renaming or configuration in staged:
         raise CommandError(ErrorCode.PRECONDITION_FAILED, f"{configuration} is being renamed")
     require_unchanged(current, expected, configuration)
 

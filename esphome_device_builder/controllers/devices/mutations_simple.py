@@ -52,7 +52,7 @@ from .helpers import (
     require_unchanged,
 )
 from .mutations_create import save_device_storage
-from .write_locks import yaml_write_locks
+from .write_locks import yaml_lock_key, yaml_write_locks
 
 if TYPE_CHECKING:
     from .controller import DevicesController
@@ -254,8 +254,6 @@ async def rename_device(
     # Behind a write in progress, so the rename starts from its result.
     async with controller._yaml_write_lock(configuration):
         in_place, content, target_taken = await run_in_executor(_read_and_probe)
-        if not (config_only or in_place):
-            controller.state.renaming.add(configuration)
 
     # Reject same-name renames up-front. Compare against the device's real
     # ``esphome.name``, not the filename stem: an uploaded config keeps its
@@ -300,9 +298,15 @@ async def rename_device(
     if firmware is None:
         msg = "Firmware controller is unavailable"
         raise CommandError(ErrorCode.INTERNAL_ERROR, msg)
-    head, tail = await firmware.rename_chain(
-        configuration=configuration, new_name=new_name, content=content, new_content=new_content
-    )
+    # No await since the read, so a write that waited for the lock finds the mark.
+    lock_key = yaml_lock_key(configuration)
+    controller.state.renaming.add(lock_key)
+    try:
+        head, tail = await firmware.rename_chain(
+            configuration=configuration, new_name=new_name, content=content, new_content=new_content
+        )
+    finally:
+        controller.state.renaming.discard(lock_key)
     return {"configuration": new_filename, "job": head.to_dict(), "tail_job": tail.to_dict()}
 
 
