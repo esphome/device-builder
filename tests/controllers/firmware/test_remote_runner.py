@@ -541,6 +541,28 @@ async def test_remote_compile_falls_through_when_no_device_matches(
     )
 
 
+async def test_remote_compile_of_a_rename_sends_the_name_of_the_device_being_renamed(
+    firmware_controller_factory: FirmwareControllerFactory,
+    patch_bundle: AsyncMock,
+) -> None:
+    """The renamed YAML isn't a listed device yet, so the old one supplies the title."""
+    controller = firmware_controller_factory(with_terminate=True)
+    client = _make_client()
+    _wire_remote_build(controller, client=client)
+    controller.state.staged_renames = {"kitchen.yaml": "monitor.yaml"}
+    device = MagicMock(friendly_name="AC Float Monitor 32")
+    controller._db.devices = MagicMock()
+    controller._db.devices.get_by_configuration.side_effect = {"monitor.yaml": device}.get
+
+    runner = asyncio.create_task(remote_runner.run_remote_job(controller, make_remote_job()))
+    await _wait_until_dispatched(client)
+
+    assert client.submit_job.await_args.kwargs["device_friendly_name"] == "AC Float Monitor 32"
+    runner.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await runner
+
+
 async def test_remote_compile_progress_translates_to_local_progress_event(
     firmware_controller_factory: FirmwareControllerFactory,
     patch_bundle: AsyncMock,
