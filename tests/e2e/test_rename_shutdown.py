@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -72,7 +74,12 @@ async def test_shutdown_after_the_flash_completes_the_rename(
         await wait_until(reached.is_set, 8, f"the {stop_during}")
 
     assert [path.name for path in tmp_path.glob("*.yaml")] == ["livingroom.yaml"]
-    assert get_device_metadata(tmp_path, "livingroom.yaml").get("labels") == ["a"]
+    # The stopped dashboard has shut the loop's default executor down.
+    with ThreadPoolExecutor(1) as pool:
+        metadata = await asyncio.get_running_loop().run_in_executor(
+            pool, get_device_metadata, tmp_path, "livingroom.yaml"
+        )
+    assert metadata.get("labels") == ["a"]
     stored = json.loads((tmp_path / ".device-builder.json").read_text(encoding="utf-8"))
     assert [(job["job_type"], job["status"]) for job in stored["_firmware_jobs"]] == [
         ("compile", "completed"),
