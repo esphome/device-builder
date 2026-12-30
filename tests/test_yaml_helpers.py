@@ -287,6 +287,33 @@ def test_rewrite_rename_content_refuses_non_retargetable(yaml: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# fallback_ap_ssid
+# ---------------------------------------------------------------------------
+
+
+def test_fallback_ap_ssid_truncates_by_utf8_bytes_not_characters() -> None:
+    """Non-ASCII friendly names must fit ESPHome's 32-byte ssid cap (issue #3144)."""
+    label = "Kotłownia Światło"
+    ssid = fallback_ap_ssid(label)
+    assert ssid.endswith(" Fallback Hotspot")
+    assert len(ssid.encode("utf-8")) <= 32
+    assert ssid == "Kotłownia Świ Fallback Hotspot"
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        pytest.param("Kitchen", "Kitchen Fallback Hotspot", id="short_ascii"),
+        pytest.param("Living Room Lamp", "Living Room Lam Fallback Hotspot", id="long_ascii"),
+    ],
+)
+def test_fallback_ap_ssid_ascii_unchanged(label: str, expected: str) -> None:
+    ssid = fallback_ap_ssid(label)
+    assert ssid == expected
+    assert len(ssid.encode("utf-8")) <= 32
+
+
+# ---------------------------------------------------------------------------
 # rewrite_fallback_ap_ssid
 # ---------------------------------------------------------------------------
 
