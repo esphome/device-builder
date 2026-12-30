@@ -204,8 +204,9 @@ class FirmwareJob(DashboardModel):
     # New device name for ``rename`` jobs. Plumbed through to the
     # ``esphome rename`` CLI. Empty for every other job type.
     new_name: str = ""
-    # The friendly name a rename also sets; ``None`` keeps the device's own.
+    # The friendly name a rename also sets, and the one it replaces; ``None`` when it sets none.
     new_friendly_name: str | None = None
+    old_friendly_name: str | None = None
     # ``text_hash`` of the YAML a rename started from; empty when unknown.
     old_yaml_hash: str = ""
     # job_id of a prerequisite job that must complete successfully before

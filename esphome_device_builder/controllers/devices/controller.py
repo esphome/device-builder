@@ -926,7 +926,11 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
                 self, configuration, content, expected=expected, message=message
             )
             return
-        await rename_edits.save_device_yaml(self, configuration, content)
+        # The whole save: a cancel must not stop it between the old YAML and the renamed one.
+        await run_to_completion(
+            rename_edits.save_device_yaml(self, configuration, content),
+            name=f"write {configuration}",
+        )
 
     async def _refuse_name_twin(self, configuration: str) -> None:
         """Refuse a write that creates a device file another device's name already has."""

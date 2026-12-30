@@ -112,7 +112,7 @@ class DevicesState:
     adopting: set[str] = field(default_factory=set)
 
     # The rename that removed a configuration, until another device takes that name;
-    # ``None`` once the renamed device is gone too.
+    # ``None`` once the renamed device is gone too, and after a restart.
     renamed: dict[str, FirmwareJob | None] = field(default_factory=dict)
 
     # ``esphome config`` verdicts of "no api:" for the HA key handoff, keyed by

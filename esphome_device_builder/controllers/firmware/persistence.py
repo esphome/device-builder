@@ -278,15 +278,15 @@ def read_job_output(job_id: str) -> list[str] | None:
 
 
 def _restore_finished_renames(controller: FirmwareController) -> None:
-    """Remember the finished renames whose old name no other device has taken."""
+    """Remember the names that finished renames freed, so a late save can't bring them back."""
     devices = controller._db.devices
     if devices is None:
         return
-    # Oldest first, so the newest rename of a name wins.
-    for job in sorted(controller.state.jobs.values(), key=attrgetter("created_at")):
+    for job in controller.state.jobs.values():
         finished = job.is_rename_tail and job.status is JobStatus.COMPLETED
         if finished and devices.get_by_configuration(job.configuration) is None:
-            devices.state.renamed[job.configuration] = job
+            # Not the job: another device may have the new name by now.
+            devices.state.renamed[job.configuration] = None
 
 
 def _metadata_dict(job: FirmwareJob) -> dict:

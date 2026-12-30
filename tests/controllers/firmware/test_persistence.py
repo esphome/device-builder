@@ -618,23 +618,21 @@ async def test_rename_in_flight_stays_staged_after_restart(
     assert reader.state.staged_renames == {"livingroom.yaml": "kitchen.yaml"}
 
 
-async def test_finished_renames_are_remembered_after_restart(
+async def test_names_freed_by_a_finished_rename_are_remembered_after_restart(
     firmware_controller_factory: FirmwareControllerFactory,
 ) -> None:
-    """The newest finished rename of a name counts, and a name in use again has none."""
     writer = _persistent_controller(firmware_controller_factory)
-    for old, new, day, status in (
-        ("kitchen", "porch", 2, JobStatus.COMPLETED),
-        ("kitchen", "hall", 1, JobStatus.COMPLETED),
-        ("garage", "shed", 1, JobStatus.COMPLETED),
-        ("attic", "loft", 1, JobStatus.FAILED),
+    for old, new, status in (
+        ("kitchen", "livingroom", JobStatus.COMPLETED),
+        ("garage", "shed", JobStatus.COMPLETED),
+        ("attic", "loft", JobStatus.FAILED),
     ):
         writer.state.jobs[new] = FirmwareJob(
             job_id=new,
             configuration=f"{old}.yaml",
             job_type=JobType.RENAME,
             status=status,
-            created_at=f"2026-01-0{day}T00:00:00+00:00",
+            created_at="2026-01-01T00:00:00+00:00",
             depends_on="head",
             new_name=new,
         )
@@ -645,8 +643,8 @@ async def test_finished_renames_are_remembered_after_restart(
     reader._db.devices.state = DevicesState()
     await reader._load_jobs()
 
-    renamed = reader._db.devices.state.renamed
-    assert {old: job.new_name for old, job in renamed.items()} == {"kitchen.yaml": "porch"}
+    # A device named garage exists again; the attic was never renamed.
+    assert reader._db.devices.state.renamed == {"kitchen.yaml": None}
 
 
 async def test_released_upload_runs_after_prerequisite_cleared_then_restart(

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from ...helpers.api import CommandError
 from ...helpers.async_ import run_in_executor
 from ...helpers.device_config import read_device_config
+from ...helpers.device_yaml import parse_esphome_meta
 from ...helpers.text import text_hash
 from ...helpers.yaml import write_user_yaml
 from ...models import ErrorCode, FirmwareJob
@@ -49,8 +50,7 @@ async def save_device_yaml(controller: DevicesController, configuration: str, co
         job = controller.state.renamed.get(configuration)
         if job is None or err.code is not ErrorCode.NOT_FOUND:
             raise
-        renamed = renamed_yaml(content, job.new_name, job.new_friendly_name)
-        await _replace(controller, job.new_filename, renamed)
+        await _replace(controller, job.new_filename, _renamed(content, job))
 
 
 def _carry_edits_over(settings: DashboardSettings, job: FirmwareJob) -> bool:
@@ -61,11 +61,14 @@ def _carry_edits_over(settings: DashboardSettings, job: FirmwareJob) -> bool:
     content = read_device_config(old_path, job.configuration)
     if text_hash(content) == job.old_yaml_hash:
         return False
-    write_user_yaml(
-        settings.rel_path(job.new_filename),
-        renamed_yaml(content, job.new_name, job.new_friendly_name),
-    )
+    write_user_yaml(settings.rel_path(job.new_filename), _renamed(content, job))
     return True
+
+
+def _renamed(content: str, job: FirmwareJob) -> str:
+    """Return *content* with the names *job* sets; a friendly name edited in it stays."""
+    edited = parse_esphome_meta(content).friendly_name != job.old_friendly_name
+    return renamed_yaml(content, job.new_name, None if edited else job.new_friendly_name)
 
 
 async def _replace(controller: DevicesController, configuration: str, content: str) -> None:

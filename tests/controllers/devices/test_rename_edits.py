@@ -16,6 +16,7 @@ from esphome_device_builder.controllers.firmware import rename_flow
 from esphome_device_builder.controllers.firmware._state import FirmwareState
 from esphome_device_builder.helpers.api import CommandError
 from esphome_device_builder.helpers.text import text_hash
+from esphome_device_builder.helpers.uncancellable import quiesce_uncancellable
 from esphome_device_builder.models import ErrorCode, FirmwareJob, JobStatus, JobType
 from tests.conftest import make_device
 
@@ -34,6 +35,7 @@ def _rename_tail(old_yaml_hash: str = text_hash(_OLD)) -> FirmwareJob:
         depends_on="head1",
         new_name="livingroom",
         new_friendly_name="Living Room",
+        old_friendly_name="Kitchen",
         old_yaml_hash=old_yaml_hash,
     )
 
@@ -139,6 +141,45 @@ async def test_saves_before_during_and_after_the_swap_end_up_in_the_renamed_yaml
     await controller.update_config(configuration="kitchen.yaml", content=f"{_OLD}api:\n")
     assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}api:\n"
     assert not (tmp_path / "kitchen.yaml").exists()
+
+
+async def test_a_friendly_name_edited_during_or_after_the_rename_is_kept(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    controller = make_controller(tmp_path)
+    renamed = tmp_path / "livingroom.yaml"
+    (tmp_path / "kitchen.yaml").write_text(_OLD.replace("Kitchen", "Hall"), encoding="utf-8")
+    renamed.write_text(_NEW, encoding="utf-8")
+
+    await _finish_rename(controller, _rename_tail())
+    assert renamed.read_text(encoding="utf-8") == _NEW.replace("Living Room", "Hall")
+
+    late = _OLD.replace("Kitchen", "Attic")
+    await controller.update_config(configuration="kitchen.yaml", content=late)
+    assert renamed.read_text(encoding="utf-8") == _NEW.replace("Living Room", "Attic")
+
+
+async def test_a_save_cancelled_during_the_swap_still_reaches_the_renamed_yaml(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    """Closing the page or stopping the dashboard cancels a save that waits for the swap."""
+    controller = make_controller(tmp_path)
+    (tmp_path / "kitchen.yaml").write_text(_OLD, encoding="utf-8")
+    (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
+    _stage_rename(controller)
+
+    async with controller.rename_swap(_rename_tail()):
+        save = asyncio.create_task(
+            controller.update_config(configuration="kitchen.yaml", content=f"{_OLD}logger:\n")
+        )
+        await asyncio.wait({save}, timeout=0.1)
+        save.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await save
+        (tmp_path / "kitchen.yaml").unlink()
+    await quiesce_uncancellable(timeout=5)
+
+    assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}logger:\n"
 
 
 async def test_a_save_is_refused_when_the_renamed_yaml_is_gone_too(
