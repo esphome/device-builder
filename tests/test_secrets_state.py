@@ -883,3 +883,29 @@ def test_write_wifi_secrets_refuses_unparsable_rewrite(tmp_path: Path) -> None:
     with pytest.raises(SecretsContentError, match="Duplicate key"):
         write_wifi_secrets(tmp_path, "home", "hunter2")
     assert _secrets(tmp_path).read_text("utf-8") == original
+
+
+def test_secrets_state_uses_the_secrets_file_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reads and writes go to ``$ESPHOME_SECRETS_FILE``; the config dir's file is untouched."""
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "secrets.yaml").write_text("api_key: config_dir\n", encoding="utf-8")
+    override = tmp_path / "private" / "esphome.yaml"
+    override.parent.mkdir()
+    override.write_text("api_key: from_env\n", encoding="utf-8")
+    monkeypatch.setenv("ESPHOME_SECRETS_FILE", str(override))
+
+    assert read_secrets_yaml(config_dir) == {"api_key": "from_env"}
+    assert write_secret(config_dir, "ota_password", "hunter2") is True
+    write_wifi_secrets(config_dir, "home", "pw12345678")
+
+    assert read_secrets_yaml(config_dir) == {
+        "api_key": "from_env",
+        "ota_password": "hunter2",
+        "wifi_ssid": "home",
+        "wifi_password": "pw12345678",
+    }
+    assert (config_dir / "secrets.yaml").read_text(encoding="utf-8") == "api_key: config_dir\n"
+    assert sorted(p.name for p in override.parent.iterdir()) == ["esphome.yaml"]

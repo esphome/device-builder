@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from enum import StrEnum
 from importlib.metadata import PackageNotFoundError, version
@@ -37,6 +38,8 @@ DEFAULT_HOST = "0.0.0.0"
 SECRETS_FILENAME = "secrets.yaml"  # the file this project creates and writes
 # Both spellings esphome accepts, for guards; pinned against esphome.const in tests.
 SECRETS_FILENAMES: tuple[str, ...] = (SECRETS_FILENAME, "secrets.yml")
+# Names the file esphome reads in place of a device's own ``secrets.yaml``.
+SECRETS_FILE_ENV = "ESPHOME_SECRETS_FILE"
 # A ``!secret <name>`` reference, the name bare or quoted, alone or in a flow collection.
 # No leading assertion: a literal prefix keeps the scan on the regex engine's fast path.
 SECRET_REF_RE = re.compile(
@@ -62,9 +65,35 @@ def secret_ref_names(text: str) -> list[str]:
     return names
 
 
+def secrets_file_override() -> Path | None:
+    """
+    Return the file ``$ESPHOME_SECRETS_FILE`` names, or ``None`` when it is unset.
+
+    When set, it replaces each device's ``secrets.yaml``; a relative path is taken from the cwd.
+    """
+    value = os.environ.get(SECRETS_FILE_ENV)
+    return Path(value).absolute() if value else None
+
+
 def is_secrets_file(configuration: str | Path) -> bool:
-    """Return True when *configuration* names a secrets file (``secrets.yaml`` or ``.yml``)."""
-    return _config_basename(configuration) in SECRETS_FILENAMES
+    """
+    Return True when *configuration* names a secrets file (``secrets.yaml`` or ``.yml``).
+
+    An absolute path naming ``$ESPHOME_SECRETS_FILE`` is one too, whatever its name.
+    """
+    if _config_basename(configuration) in SECRETS_FILENAMES:
+        return True
+    path = os.fspath(configuration)
+    return (
+        (override := secrets_file_override()) is not None
+        and Path(path).is_absolute()
+        and _same_path(path, override)
+    )
+
+
+def _same_path(path: str, other: Path) -> bool:
+    """Whether absolute *path* and *other* are lexically the same file."""
+    return os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(other))  # noqa: PTH100
 
 
 def _config_basename(configuration: str | Path) -> str:

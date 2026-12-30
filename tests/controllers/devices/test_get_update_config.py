@@ -914,3 +914,32 @@ async def test_two_writes_from_the_same_read_cannot_both_land(
     assert refused[0].code is ErrorCode.PRECONDITION_FAILED
     winner = "b: 2\n" if results[0] is None else "c: 3\n"
     assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == winner
+
+
+async def test_secrets_editor_reads_and_saves_the_secrets_file_env(
+    tmp_path: Path, make_controller: MakeControllerFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``secrets.yaml`` in the editor is ``$ESPHOME_SECRETS_FILE``, even outside the config dir."""
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "secrets.yaml").write_text("wifi_password: config_dir\n", encoding="utf-8")
+    override = tmp_path / "private" / "esphome.yaml"
+    override.parent.mkdir()
+    override.write_text("wifi_password: from_env\n", encoding="utf-8")
+    override.chmod(0o600)
+    monkeypatch.setenv("ESPHOME_SECRETS_FILE", str(override))
+    controller = make_controller(config_dir)
+    _stub_regenerate(controller)
+
+    assert await controller.get_config(configuration="secrets.yaml") == "wifi_password: from_env\n"
+    content = "wifi_ssid: home\nwifi_password: hunter2\n"
+    await controller.update_config(configuration="secrets.yaml", content=content)
+
+    assert override.read_text(encoding="utf-8") == content
+    if sys.platform != "win32":
+        assert stat.S_IMODE(override.stat().st_mode) == 0o600
+    # The atomic save stages beside the target, so nothing lands in the config dir.
+    assert sorted(p.name for p in config_dir.iterdir()) == ["secrets.yaml"]
+    assert sorted(p.name for p in override.parent.iterdir()) == ["esphome.yaml"]
+    untouched = (config_dir / "secrets.yaml").read_text(encoding="utf-8")
+    assert untouched == "wifi_password: config_dir\n"

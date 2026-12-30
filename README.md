@@ -547,6 +547,31 @@ or `exact_required` — the last refuses to build rather than
 falling back to a local compile when no version-compatible
 receiver is paired.
 
+## Secrets outside the config directory
+
+Set `ESPHOME_SECRETS_FILE` to the path of a YAML file and `!secret`
+reads that file in place of the `secrets.yaml` beside the device's
+configuration (it needs an ESPHome release that supports the
+variable). A `secrets.yaml` beside an included file in another folder
+is still read first, as before. The dashboard reads and writes that file wherever it
+says the config directory's `secrets.yaml`: the Secrets editor, the
+create wizard's Wi-Fi credentials, `config/set_secret`, and bundle
+imports. Use it to keep credentials out of a config directory that is
+synced or shared, for example a Docker or Kubernetes secret, or a
+file on a tmpfs that a secrets manager decrypts at startup:
+
+```bash
+docker run -p 6052:6052 -v "$PWD":/config \
+  -v /run/esphome-secrets:/run/secrets \
+  -e ESPHOME_SECRETS_FILE=/run/secrets/esphome.yaml \
+  ghcr.io/esphome/esphome
+```
+
+Saves replace the file atomically through a temporary file beside it,
+so its directory must be writable; a file mounted on its own (a
+single-file bind mount, or a read-only secret) can be read but not
+saved from the dashboard.
+
 ## Version history
 
 The dashboard keeps a local, git-backed history of your device
