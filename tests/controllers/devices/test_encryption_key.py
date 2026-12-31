@@ -180,8 +180,9 @@ async def test_a_rename_starts_from_a_key_push_already_waiting_to_write(
     assert KEY in chain.await_args.kwargs["content"]
 
 
+@pytest.mark.parametrize("folder", ["./", "{config_dir}/"], ids=["relative", "absolute"])
 async def test_set_encryption_key_never_lands_after_a_rename_has_read_the_yaml(
-    tmp_path: Path, make_controller: MakeControllerFactory
+    tmp_path: Path, make_controller: MakeControllerFactory, folder: str
 ) -> None:
     ctrl = make_controller(tmp_path, with_state_monitor=True)
     _configure(ctrl, tmp_path, API_KEY_YAML)
@@ -194,7 +195,8 @@ async def test_set_encryption_key_never_lands_after_a_rename_has_read_the_yaml(
         return SimpleNamespace(to_dict=dict), SimpleNamespace(to_dict=dict)
 
     ctrl._db.firmware.rename_chain = _push_before_the_jobs_are_queued
-    await ctrl.rename_device(configuration="./kitchen.yaml", new_name="livingroom")
+    configuration = f"{folder.format(config_dir=tmp_path)}kitchen.yaml"
+    await ctrl.rename_device(configuration=configuration, new_name="livingroom")
 
     reason = "kitchen.yaml is being renamed; the key was kept for a later attempt"
     assert [result["reason"] for result in results] == [reason]

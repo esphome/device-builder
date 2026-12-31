@@ -22,7 +22,7 @@ from ...constants import SECRETS_FILENAME, is_secrets_file
 from ...helpers.api import CommandError, api_command
 from ...helpers.async_ import create_logged_task, drain_tasks, run_in_executor
 from ...helpers.build_size import BuildSizeRefreshResult
-from ...helpers.config_layout import refuse_device_name_clash
+from ...helpers.config_layout import canonical_configuration, refuse_device_name_clash
 from ...helpers.device_config import read_device_config, read_device_config_async
 from ...helpers.device_yaml import board_requires_wifi
 from ...helpers.event_bus import Event
@@ -627,6 +627,9 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
         an offline device. ``new_friendly_name`` retargets
         ``esphome.friendly_name`` in the same write.
         """
+        configuration = await run_in_executor(
+            canonical_configuration, self._db.settings.config_dir, configuration
+        )
         return await mutations_simple.rename_device(
             self,
             configuration=configuration,

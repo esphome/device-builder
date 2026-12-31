@@ -50,7 +50,7 @@ async def save_device_yaml(
     )
     staged = controller._get_staged_renames()
     # Written for a device that is being renamed to this name, so not the YAML being edited.
-    of_another = expected is None and configuration in staged
+    of_another = configuration in staged
     replaced = configuration in staged.values() or configuration in controller.state.renamed
     if expected is None and not replaced and not of_another:
         await controller._refuse_name_twin(configuration)

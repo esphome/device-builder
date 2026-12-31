@@ -314,31 +314,36 @@ async def test_a_key_waiting_under_the_old_name_moves_to_the_new_one_when_that_i
     assert {name: entry["key"] for name, entry in pending.items() if entry} == kept
 
 
+@pytest.mark.parametrize("expected", [None, _OLD], ids=["plain", "guarded"])
 async def test_a_late_save_never_lands_in_another_device_being_renamed_to_the_old_name(
-    tmp_path: Path, make_controller: MakeControllerFactory
+    tmp_path: Path, make_controller: MakeControllerFactory, expected: str | None
 ) -> None:
     controller = make_controller(tmp_path)
     controller.state.renamed["kitchen.yaml"] = _rename_tail()
     (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
-    (tmp_path / "kitchen.yaml").write_text("esphome:\n  name: kitchen\n", encoding="utf-8")
+    (tmp_path / "kitchen.yaml").write_text(_OLD, encoding="utf-8")
     _stage_rename(controller, {"kitchen.yaml": "porch.yaml"})
 
-    await controller.update_config(configuration="kitchen.yaml", content=f"{_OLD}api:\n")
+    await controller.update_config(
+        configuration="kitchen.yaml", content=f"{_OLD}api:\n", expected=expected
+    )
 
-    staged = (tmp_path / "kitchen.yaml").read_text(encoding="utf-8")
-    assert staged == "esphome:\n  name: kitchen\n"
+    assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == _OLD
     assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}api:\n"
 
 
+@pytest.mark.parametrize("expected", [None, _OLD], ids=["plain", "guarded"])
 async def test_a_save_for_a_deleted_device_never_lands_in_one_being_renamed_to_its_name(
-    tmp_path: Path, make_controller: MakeControllerFactory
+    tmp_path: Path, make_controller: MakeControllerFactory, expected: str | None
 ) -> None:
     controller = make_controller(tmp_path)
     (tmp_path / "kitchen.yaml").write_text(_OLD, encoding="utf-8")
     _stage_rename(controller, {"kitchen.yaml": "porch.yaml"})
 
     with pytest.raises(CommandError) as err:
-        await controller.update_config(configuration="kitchen.yaml", content=f"{_OLD}api:\n")
+        await controller.update_config(
+            configuration="kitchen.yaml", content=f"{_OLD}api:\n", expected=expected
+        )
 
     assert err.value.code is ErrorCode.NOT_FOUND
     assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == _OLD
