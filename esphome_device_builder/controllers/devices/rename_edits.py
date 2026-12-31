@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from ...helpers.api import CommandError
 from ...helpers.async_ import run_in_executor
 from ...helpers.config_layout import canonical_configuration
-from ...helpers.device_config import read_device_config
+from ...helpers.device_config import raise_device_not_found, read_device_config
 from ...helpers.device_yaml import parse_esphome_meta
 from ...helpers.text import text_hash
 from ...helpers.yaml import write_user_yaml
@@ -115,4 +115,10 @@ async def _replace(
             controller, configuration, content, expected=expected, message=message
         )
         return
+    if (
+        configuration in controller.state.renamed
+        and configuration in controller._get_staged_renames()
+    ):
+        # Another device is being renamed to the name that this one had.
+        raise_device_not_found(configuration)
     await controller.rewrite_yaml(configuration, lambda _current: (content, None), message=message)

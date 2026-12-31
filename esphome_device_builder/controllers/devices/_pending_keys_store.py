@@ -101,7 +101,9 @@ class PendingKeysStore:
         return entry
 
     def rename(self, old_name: str, new_name: str) -> None:
-        """Move *old_name*'s entry, if any, to *new_name*."""
+        """Move *old_name*'s entry to *new_name*, unless that has one, maybe of another device."""
+        if new_name in self._state:
+            return
         entry = self.pop(old_name)
         if entry is not None:
             self._state[new_name] = entry

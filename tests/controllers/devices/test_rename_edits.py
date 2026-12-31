@@ -41,8 +41,8 @@ def _rename_tail(old_yaml_hash: str = text_hash(_OLD)) -> FirmwareJob:
     )
 
 
-def _stage_rename(controller: DevicesController) -> None:
-    staged = {"livingroom.yaml": "kitchen.yaml"}
+def _stage_rename(controller: DevicesController, staged: dict[str, str] | None = None) -> None:
+    staged = staged or {"livingroom.yaml": "kitchen.yaml"}
     state = FirmwareState(staged_renames=staged)
     controller._db.firmware = SimpleNamespace(_db=controller._db, state=state)
     controller._db.devices = controller
@@ -276,20 +276,49 @@ async def test_a_save_under_the_first_name_follows_a_second_rename(
     assert controller.state.renamed["attic.yaml"] is None
 
 
-async def test_a_key_waiting_under_the_old_name_moves_to_the_new_one(
-    tmp_path: Path, make_controller: MakeControllerFactory
+@pytest.mark.parametrize(
+    ("other_key", "kept"),
+    [
+        pytest.param(None, {"livingroom": "of the device"}, id="moved"),
+        pytest.param(
+            "of a namesake", {"kitchen": "of the device", "livingroom": "of a namesake"}, id="both"
+        ),
+    ],
+)
+async def test_a_key_waiting_under_the_old_name_moves_to_the_new_one_when_that_is_free(
+    tmp_path: Path,
+    make_controller: MakeControllerFactory,
+    other_key: str | None,
+    kept: dict[str, str],
 ) -> None:
     controller = make_controller(tmp_path)
     (tmp_path / "kitchen.yaml").write_text(_OLD, encoding="utf-8")
     (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
-    controller._pending_keys.set("kitchen", "refused during the rename")
-    controller._pending_keys.set("livingroom", "left by an earlier device")
+    controller._pending_keys.set("kitchen", "of the device")
+    if other_key:
+        controller._pending_keys.set("livingroom", other_key)
 
     with patch.object(controller, "get_by_configuration", return_value=make_device("kitchen")):
         await _finish_rename(controller, _rename_tail())
 
-    assert controller._pending_keys.get("kitchen") is None
-    assert controller._pending_keys.get("livingroom") == {"key": "refused during the rename"}
+    pending = {name: controller._pending_keys.get(name) for name in ("kitchen", "livingroom")}
+    assert {name: entry["key"] for name, entry in pending.items() if entry} == kept
+
+
+async def test_a_late_save_never_lands_in_another_device_being_renamed_to_the_old_name(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    controller = make_controller(tmp_path)
+    controller.state.renamed["kitchen.yaml"] = _rename_tail()
+    (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
+    (tmp_path / "kitchen.yaml").write_text("esphome:\n  name: kitchen\n", encoding="utf-8")
+    _stage_rename(controller, {"kitchen.yaml": "porch.yaml"})
+
+    await controller.update_config(configuration="kitchen.yaml", content=f"{_OLD}api:\n")
+
+    staged = (tmp_path / "kitchen.yaml").read_text(encoding="utf-8")
+    assert staged == "esphome:\n  name: kitchen\n"
+    assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}api:\n"
 
 
 async def test_a_save_is_refused_when_the_renamed_yaml_is_gone_too(
