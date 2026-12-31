@@ -516,7 +516,8 @@ def _upsert_friendly_name(content: str, new_friendly_name: str) -> str:
     # ``# Board:`` at column 0, treated it as a fresh top-level
     # key, dropped the ``esphome:`` context, and silently lost
     # ``friendly_name`` on every load.
-    if parse_esphome_meta(new_content).friendly_name != new_friendly_name:
+    meta = parse_esphome_meta(new_content)
+    if meta.friendly_name != new_friendly_name:
         raise CommandError(
             ErrorCode.INTERNAL_ERROR,
             "Edited YAML doesn't round-trip through the reader — "
@@ -527,4 +528,10 @@ def _upsert_friendly_name(content: str, new_friendly_name: str) -> str:
             "credentials, API keys, and static IPs) so we can "
             "extend the rewriter's coverage.",
         )
+    if meta.name != parse_esphome_meta(content).name:
+        msg = (
+            "The device name and the friendly name use the same substitution. "
+            "Give friendly_name a value of its own and try again."
+        )
+        raise CommandError(ErrorCode.INVALID_ARGS, msg)
     return new_content

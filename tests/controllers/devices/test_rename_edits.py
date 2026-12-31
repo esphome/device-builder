@@ -120,11 +120,20 @@ async def test_swap_keeps_both_yamls_when_one_would_overwrite_the_other(
     assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == new_yaml
 
 
+@pytest.mark.parametrize(
+    "edited",
+    [
+        pytest.param("packages:\n  base: !include base.yaml\n", id="name_in_a_package"),
+        pytest.param(
+            "substitutions:\n  id: Kitchen\nesphome:\n  name: ${id}\n  friendly_name: ${id}\n",
+            id="one_substitution_for_both_names",
+        ),
+    ],
+)
 async def test_an_old_yaml_the_rename_cannot_be_applied_to_stays_a_device_of_its_own(
-    tmp_path: Path, make_controller: MakeControllerFactory
+    tmp_path: Path, make_controller: MakeControllerFactory, edited: str
 ) -> None:
     controller = make_controller(tmp_path)
-    edited = "packages:\n  base: !include base.yaml\n"
     (tmp_path / "kitchen.yaml").write_text(edited, encoding="utf-8")
     (tmp_path / "livingroom.yaml").write_text(_NEW, encoding="utf-8")
 
