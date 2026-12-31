@@ -858,3 +858,17 @@ async def test_edit_friendly_name_end_to_end_through_real_scanner(
     assert updated.name == expected_name
     assert updated.friendly_name == expected_friendly
     assert updated.configuration == "brandnew.yaml"
+
+
+async def test_edit_friendly_name_refuses_to_change_the_device_name_too(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    ctrl = make_controller(tmp_path)
+    content = "substitutions:\n  id: kitchen\nesphome:\n  name: ${id}\n  friendly_name: ${id}\n"
+    (tmp_path / "kitchen.yaml").write_text(content, encoding="utf-8")
+
+    with pytest.raises(CommandError, match="use the same substitution") as err:
+        await ctrl.edit_friendly_name(configuration="kitchen.yaml", new_friendly_name="lamp")
+
+    assert err.value.code is ErrorCode.INVALID_ARGS
+    assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == content

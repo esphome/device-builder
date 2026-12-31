@@ -52,7 +52,7 @@ from .helpers import (
     require_unchanged,
 )
 from .mutations_create import save_device_storage
-from .write_locks import yaml_write_locks
+from .write_locks import yaml_lock_key, yaml_write_locks
 
 if TYPE_CHECKING:
     from .controller import DevicesController
@@ -251,8 +251,9 @@ async def rename_device(
             refuse_nested_name_clash(settings.config_dir, new_filename)
         return in_place, content, not in_place and new_path.exists()
 
-    in_place, content, target_taken = await run_in_executor(_read_and_probe)
-    old_meta = parse_esphome_meta(content)
+    # Behind a write in progress, so the rename starts from its result.
+    async with controller._yaml_write_lock(configuration):
+        in_place, content, target_taken = await run_in_executor(_read_and_probe)
 
     # Reject same-name renames up-front. Compare against the device's real
     # ``esphome.name``, not the filename stem: an uploaded config keeps its
@@ -260,7 +261,7 @@ async def rename_device(
     # a stem compare wrongly rejects the legitimate ``test_1`` -> ``test-1``
     # rename and wrongly accepts a real no-op whose filename differs from its
     # name.
-    old_name = resolved_device_name(old_meta, configuration)
+    old_name = resolved_device_name(parse_esphome_meta(content), configuration)
     if new_name == old_name:
         raise CommandError(
             ErrorCode.INVALID_ARGS,
@@ -269,12 +270,7 @@ async def rename_device(
 
     # Single rewrite + refusal point: offline, in-place, and the OTA chain
     # all retarget the name the same way.
-    new_content = rewrite_rename_content(content, new_name, remedy=RENAME_REMEDY)
-    if new_friendly_name is not None:
-        new_content = _upsert_friendly_name(new_content, new_friendly_name)
-    # Retarget a name-labelled fallback-AP ssid; a friendly-labelled
-    # one no-ops unless the friendly name changed too.
-    new_content = retarget_fallback_ap_ssid(new_content, old_meta, parse_esphome_meta(new_content))
+    new_content = renamed_yaml(content, new_name, new_friendly_name)
 
     # An in-place rename can't go through the OTA chain (same filename), so
     # it rewrites the name with no flash even when the caller wanted the OTA
@@ -302,10 +298,28 @@ async def rename_device(
     if firmware is None:
         msg = "Firmware controller is unavailable"
         raise CommandError(ErrorCode.INTERNAL_ERROR, msg)
-    head, tail = await firmware.rename_chain(
-        configuration=configuration, new_name=new_name, content=content, new_content=new_content
-    )
+    # No await since the read, so a write that waited for the lock finds the mark.
+    lock_key = yaml_lock_key(configuration)
+    controller.state.renaming.append(lock_key)
+    try:
+        head, tail = await firmware.rename_chain(
+            configuration=configuration, new_name=new_name, content=content, new_content=new_content
+        )
+    finally:
+        controller.state.renaming.remove(lock_key)
     return {"configuration": new_filename, "job": head.to_dict(), "tail_job": tail.to_dict()}
+
+
+def renamed_yaml(content: str, new_name: str, new_friendly_name: str | None) -> str:
+    """Return *content* renamed to *new_name*, and to *new_friendly_name* unless ``None``."""
+    new_content = rewrite_rename_content(content, new_name, remedy=RENAME_REMEDY)
+    if new_friendly_name is not None:
+        new_content = _upsert_friendly_name(new_content, new_friendly_name)
+    # Retarget a name-labelled fallback-AP ssid; a friendly-labelled
+    # one no-ops unless the friendly name changed too.
+    return retarget_fallback_ap_ssid(
+        new_content, parse_esphome_meta(content), parse_esphome_meta(new_content)
+    )
 
 
 async def _config_only_rename(
@@ -502,7 +516,8 @@ def _upsert_friendly_name(content: str, new_friendly_name: str) -> str:
     # ``# Board:`` at column 0, treated it as a fresh top-level
     # key, dropped the ``esphome:`` context, and silently lost
     # ``friendly_name`` on every load.
-    if parse_esphome_meta(new_content).friendly_name != new_friendly_name:
+    meta = parse_esphome_meta(new_content)
+    if meta.friendly_name != new_friendly_name:
         raise CommandError(
             ErrorCode.INTERNAL_ERROR,
             "Edited YAML doesn't round-trip through the reader — "
@@ -513,4 +528,10 @@ def _upsert_friendly_name(content: str, new_friendly_name: str) -> str:
             "credentials, API keys, and static IPs) so we can "
             "extend the rewriter's coverage.",
         )
+    if meta.name != parse_esphome_meta(content).name:
+        msg = (
+            "The device name and the friendly name use the same substitution. "
+            "Give friendly_name a value of its own and try again."
+        )
+        raise CommandError(ErrorCode.INVALID_ARGS, msg)
     return new_content

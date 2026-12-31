@@ -8,7 +8,7 @@ import logging
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from esphome import espota2
@@ -135,6 +135,110 @@ async def test_set_encryption_key_keeps_the_key_when_the_config_vanished(
     assert result["result"] == "not_writable"
     assert result["reason"] == "Device 'kitchen.yaml' not found"
     assert ctrl._pending_keys.get("kitchen") == {"key": KEY}
+
+
+async def test_set_encryption_key_waits_while_a_rename_flashes_the_device(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    ctrl = make_controller(tmp_path, with_state_monitor=True)
+    _configure(ctrl, tmp_path, API_KEY_YAML)
+    firmware_state = ctrl._db.firmware.state
+    firmware_state.staged_renames = {"livingroom.yaml": "kitchen.yaml"}
+
+    assert await ctrl.set_encryption_key(name="kitchen", key=KEY) == {
+        "result": "not_writable",
+        "configurations": ["kitchen.yaml"],
+        "reason": "kitchen.yaml is being renamed; the key was kept for a later attempt",
+    }
+    assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == API_KEY_YAML
+    assert ctrl._pending_keys.get("kitchen") == {"key": KEY}
+
+    firmware_state.staged_renames = {}
+    result = await ctrl.set_encryption_key(name="kitchen", key=KEY)
+    assert result["result"] == "updated"
+
+
+async def test_a_rename_starts_from_a_key_push_already_waiting_to_write(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    ctrl = make_controller(tmp_path, with_state_monitor=True)
+    _configure(ctrl, tmp_path, API_KEY_YAML)
+    job = SimpleNamespace(to_dict=dict)
+    chain = ctrl._db.firmware.rename_chain = AsyncMock(return_value=(job, job))
+
+    async with ctrl._yaml_write_lock("kitchen.yaml"):
+        push = asyncio.create_task(ctrl.set_encryption_key(name="kitchen", key=KEY))
+        await asyncio.wait({push}, timeout=0.1)
+        rename = asyncio.create_task(
+            ctrl.rename_device(configuration="kitchen.yaml", new_name="livingroom")
+        )
+        await asyncio.wait({rename}, timeout=0.1)
+        assert not push.done()
+
+    assert (await push)["result"] == "updated"
+    await rename
+    assert KEY in chain.await_args.kwargs["content"]
+
+
+@pytest.mark.parametrize("folder", ["./", "{config_dir}/"], ids=["relative", "absolute"])
+async def test_set_encryption_key_never_lands_after_a_rename_has_read_the_yaml(
+    tmp_path: Path, make_controller: MakeControllerFactory, folder: str
+) -> None:
+    ctrl = make_controller(tmp_path, with_state_monitor=True)
+    _configure(ctrl, tmp_path, API_KEY_YAML)
+    results = []
+
+    async def _push_before_the_jobs_are_queued(
+        *, new_name: str, **_kwargs: object
+    ) -> tuple[object, object]:
+        if new_name == "refused":
+            raise CommandError(ErrorCode.INVALID_ARGS, "refused")
+        with pytest.raises(CommandError, match="refused"):
+            await ctrl.rename_device(configuration="kitchen.yaml", new_name="refused")
+        results.append(await ctrl.set_encryption_key(name="kitchen", key=KEY))
+        return SimpleNamespace(to_dict=dict), SimpleNamespace(to_dict=dict)
+
+    ctrl._db.firmware.rename_chain = _push_before_the_jobs_are_queued
+    configuration = f"{folder.format(config_dir=tmp_path)}kitchen.yaml"
+    await ctrl.rename_device(configuration=configuration, new_name="livingroom")
+
+    reason = "kitchen.yaml is being renamed; the key was kept for a later attempt"
+    assert [result["reason"] for result in results] == [reason]
+    assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == API_KEY_YAML
+    assert ctrl._pending_keys.get("kitchen") == {"key": KEY}
+    assert not ctrl.state.renaming
+
+
+@pytest.mark.parametrize(
+    ("old_name", "new_name"),
+    [
+        pytest.param("kitchen", "livingroom", id="config_only"),
+        pytest.param("pantry", "kitchen", id="in_place"),
+    ],
+)
+async def test_set_encryption_key_lands_during_a_rename_that_flashes_nothing(
+    tmp_path: Path, make_controller: MakeControllerFactory, old_name: str, new_name: str
+) -> None:
+    ctrl = make_controller(tmp_path, with_state_monitor=True)
+    _configure(ctrl, tmp_path, API_KEY_YAML.replace("name: kitchen", f"name: {old_name}"))
+    results = []
+
+    async def _push_while_validating(*_args: object, action: str = "", **_kwargs: object) -> object:
+        if action == "rename":
+            results.append(await ctrl.set_encryption_key(name="kitchen", key=KEY))
+        return SimpleNamespace(unavailable=False, warning=None)
+
+    with (
+        patch.object(ctrl, "_validate_rewritten_yaml_or_raise", _push_while_validating),
+        pytest.raises(CommandError) as err,
+    ):
+        await ctrl.rename_device(
+            configuration="kitchen.yaml", new_name=new_name, config_only=new_name == "livingroom"
+        )
+
+    assert err.value.code is ErrorCode.PRECONDITION_FAILED
+    assert [result["result"] for result in results] == ["updated"]
+    assert KEY in (tmp_path / "kitchen.yaml").read_text(encoding="utf-8")
 
 
 async def test_set_encryption_key_same_key_is_unchanged_no_write(

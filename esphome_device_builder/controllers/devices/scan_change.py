@@ -48,6 +48,7 @@ def on_scan_change(
         # clients stop showing the adopt banner once the device is
         # configured. Idempotent: fires REMOVED only if a row existed.
         controller._on_importable_removed(device.name)
+        controller.state.renamed.pop(device.configuration, None)
     _reconcile_rename(controller, kind, device, previous)
     if (
         kind in (ScanChange.UPDATED, ScanChange.RELOADED)
@@ -87,6 +88,10 @@ def on_scan_change(
         # Idempotent for the controller-driven delete/archive
         # paths; the safety net is external ``rm`` / rename.
         controller._metadata_store.clear_volatile(device.configuration)
+        # A late save must not reach another device that takes this name.
+        for old_configuration, job in controller.state.renamed.items():
+            if job is not None and job.new_filename == device.configuration:
+                controller.state.renamed[old_configuration] = None
 
 
 def _schedule_regen_if_needed(

@@ -22,7 +22,7 @@ from ...constants import SECRETS_FILENAME, is_secrets_file
 from ...helpers.api import CommandError, api_command
 from ...helpers.async_ import create_logged_task, drain_tasks, run_in_executor
 from ...helpers.build_size import BuildSizeRefreshResult
-from ...helpers.config_layout import refuse_device_name_clash
+from ...helpers.config_layout import canonical_configuration, refuse_device_name_clash
 from ...helpers.device_config import read_device_config, read_device_config_async
 from ...helpers.device_yaml import board_requires_wifi
 from ...helpers.event_bus import Event
@@ -76,6 +76,7 @@ from . import (
     mutations_yaml,
     reachability,
     refine,
+    rename_edits,
     scan_change,
     search,
     state_callbacks,
@@ -90,14 +91,16 @@ from ._pending_keys_store import PendingKeysStore
 from ._shared_sidecar import SharedSidecarClient
 from ._state import DevicesState
 from ._yaml_search_cache import YamlSearchCache
-from .helpers import _build_address_cache_args, persist_if_unchanged, refuse_empty_write
+from .helpers import _build_address_cache_args, refuse_empty_write
 from .import_upload import UploadTokens
 from .metadata import DeviceMetadataBase
 from .write_locks import yaml_lock_key
 
 if TYPE_CHECKING:
+    from contextlib import AbstractAsyncContextManager
+
     from ...device_builder import DeviceBuilder
-    from ...models import AdoptableDevice, BoardCatalogEntry
+    from ...models import AdoptableDevice, BoardCatalogEntry, FirmwareJob
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -624,6 +627,9 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
         an offline device. ``new_friendly_name`` retargets
         ``esphome.friendly_name`` in the same write.
         """
+        configuration = await run_in_executor(
+            canonical_configuration, self._db.settings.config_dir, configuration
+        )
         return await mutations_simple.rename_device(
             self,
             configuration=configuration,
@@ -917,14 +923,11 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
             return
         if is_empty:
             refuse_empty_write(configuration)
-        message = f"Edit {configuration}"
-        if expected is not None:
-            await persist_if_unchanged(
-                self, configuration, content, expected=expected, message=message
-            )
-            return
-        await self._refuse_name_twin(configuration)
-        await self._persist_yaml_mutation(configuration, content, message=message)
+        # The whole save: a cancel must not stop it between the old YAML and the renamed one.
+        await run_to_completion(
+            rename_edits.save_device_yaml(self, configuration, content, expected),
+            name=f"write {configuration}",
+        )
 
     async def _refuse_name_twin(self, configuration: str) -> None:
         """Refuse a write that creates a device file another device's name already has."""
@@ -969,6 +972,10 @@ class DevicesController(  # noqa: PLR0904 (grandfathered; new public methods nee
             return result
 
         return await run_to_completion(_locked(), name=f"rewrite {configuration}")
+
+    def rename_swap(self, job: FirmwareJob) -> AbstractAsyncContextManager[None]:
+        """Wrap the removal of a renamed device's old files; its edits are carried over first."""
+        return rename_edits.rename_swap(self, job)
 
     def _schedule_storage_regenerate(self, configuration: str) -> None:
         storage_regen.schedule(self, configuration)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import logging
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -32,8 +33,9 @@ from ...helpers.yaml import (
 )
 from ...models import ErrorCode
 from .encryption_key_lookup import get_resolved_api_and_ota_keys
-from .helpers import persist_if_unchanged
+from .helpers import persist_if_unchanged, require_unchanged
 from .resolve import resolve_config_subprocess
+from .write_locks import yaml_lock_key
 
 if TYPE_CHECKING:
     from ...models import Device
@@ -194,6 +196,7 @@ async def _apply_to_device(
         new_content,
         expected=content,
         message=f"Update API encryption key in {configuration}",
+        require=partial(_require_unchanged_and_not_renamed, controller),
     )
     unrecorded = _unrecorded_reason(
         old_key_outcome,
@@ -208,6 +211,16 @@ async def _apply_to_device(
             unrecorded,
         )
     return KeyHandoffResult.UPDATED, unrecorded
+
+
+def _require_unchanged_and_not_renamed(
+    controller: DevicesController, current: str, expected: str, configuration: str
+) -> None:
+    """Refuse a key for a device being renamed, as its new firmware is built without it."""
+    staged = controller._get_staged_renames().values()
+    if yaml_lock_key(configuration) in controller.state.renaming or configuration in staged:
+        raise CommandError(ErrorCode.PRECONDITION_FAILED, f"{configuration} is being renamed")
+    require_unchanged(current, expected, configuration)
 
 
 def _ota_old_key_supported() -> bool:

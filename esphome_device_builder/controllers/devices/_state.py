@@ -31,7 +31,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 
-from ...models import AdoptableDevice
+from ...models import AdoptableDevice, FirmwareJob
 
 
 @dataclass
@@ -110,6 +110,13 @@ class DevicesState:
     # ``__contains__`` and the store snapshots it at construction time.
     ignored_devices: set[str] = field(default_factory=set)
     adopting: set[str] = field(default_factory=set)
+    # Lock keys of the YAMLs read for a rename that flashes, until its jobs are queued.
+    # A list, so of two overlapping renames each has an entry of its own.
+    renaming: list[str] = field(default_factory=list)
+
+    # The rename that removed a configuration, until another device takes that name;
+    # ``None`` once the renamed device is gone too, and after a restart.
+    renamed: dict[str, FirmwareJob | None] = field(default_factory=dict)
 
     # ``esphome config`` verdicts of "no api:" for the HA key handoff, keyed by
     # configuration and stamped with the YAML's ``(mtime_ns, size)``; a repeat
