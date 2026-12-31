@@ -111,7 +111,8 @@ class DevicesState:
     ignored_devices: set[str] = field(default_factory=set)
     adopting: set[str] = field(default_factory=set)
     # Lock keys of the YAMLs read for a rename that flashes, until its jobs are queued.
-    renaming: set[str] = field(default_factory=set)
+    # A list, so of two overlapping renames each has an entry of its own.
+    renaming: list[str] = field(default_factory=list)
 
     # The rename that removed a configuration, until another device takes that name;
     # ``None`` once the renamed device is gone too, and after a restart.

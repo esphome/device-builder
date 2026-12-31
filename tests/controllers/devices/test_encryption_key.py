@@ -188,9 +188,13 @@ async def test_set_encryption_key_never_lands_after_a_rename_has_read_the_yaml(
     _configure(ctrl, tmp_path, API_KEY_YAML)
     results = []
 
-    async def _push_before_the_jobs_are_queued(**_kwargs: object) -> tuple[object, object]:
-        with pytest.raises(CommandError):
-            await ctrl.rename_device(configuration="kitchen.yaml", new_name="refused/name")
+    async def _push_before_the_jobs_are_queued(
+        *, new_name: str, **_kwargs: object
+    ) -> tuple[object, object]:
+        if new_name == "refused":
+            raise CommandError(ErrorCode.INVALID_ARGS, "refused")
+        with pytest.raises(CommandError, match="refused"):
+            await ctrl.rename_device(configuration="kitchen.yaml", new_name="refused")
         results.append(await ctrl.set_encryption_key(name="kitchen", key=KEY))
         return SimpleNamespace(to_dict=dict), SimpleNamespace(to_dict=dict)
 

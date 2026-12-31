@@ -300,13 +300,13 @@ async def rename_device(
         raise CommandError(ErrorCode.INTERNAL_ERROR, msg)
     # No await since the read, so a write that waited for the lock finds the mark.
     lock_key = yaml_lock_key(configuration)
-    controller.state.renaming.add(lock_key)
+    controller.state.renaming.append(lock_key)
     try:
         head, tail = await firmware.rename_chain(
             configuration=configuration, new_name=new_name, content=content, new_content=new_content
         )
     finally:
-        controller.state.renaming.discard(lock_key)
+        controller.state.renaming.remove(lock_key)
     return {"configuration": new_filename, "job": head.to_dict(), "tail_job": tail.to_dict()}
 
 
