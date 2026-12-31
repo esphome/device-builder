@@ -330,6 +330,20 @@ async def test_a_late_save_never_lands_in_another_device_being_renamed_to_the_ol
     assert (tmp_path / "livingroom.yaml").read_text(encoding="utf-8") == f"{_NEW}api:\n"
 
 
+async def test_a_save_for_a_deleted_device_never_lands_in_one_being_renamed_to_its_name(
+    tmp_path: Path, make_controller: MakeControllerFactory
+) -> None:
+    controller = make_controller(tmp_path)
+    (tmp_path / "kitchen.yaml").write_text(_OLD, encoding="utf-8")
+    _stage_rename(controller, {"kitchen.yaml": "porch.yaml"})
+
+    with pytest.raises(CommandError) as err:
+        await controller.update_config(configuration="kitchen.yaml", content=f"{_OLD}api:\n")
+
+    assert err.value.code is ErrorCode.NOT_FOUND
+    assert (tmp_path / "kitchen.yaml").read_text(encoding="utf-8") == _OLD
+
+
 async def test_a_save_is_refused_when_the_renamed_yaml_is_gone_too(
     tmp_path: Path, make_controller: MakeControllerFactory
 ) -> None:

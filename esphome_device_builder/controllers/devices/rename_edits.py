@@ -48,15 +48,19 @@ async def save_device_yaml(
     configuration = await run_in_executor(
         canonical_configuration, controller._db.settings.config_dir, configuration
     )
-    being_renamed = configuration in controller._get_staged_renames().values()
-    replaced = being_renamed or configuration in controller.state.renamed
-    if expected is None and not replaced:
+    staged = controller._get_staged_renames()
+    # Written for a device that is being renamed to this name, so not the YAML being edited.
+    of_another = expected is None and configuration in staged
+    replaced = configuration in staged.values() or configuration in controller.state.renamed
+    if expected is None and not replaced and not of_another:
         await controller._refuse_name_twin(configuration)
         await controller._persist_yaml_mutation(
             configuration, content, message=f"Edit {configuration}"
         )
         return
     try:
+        if of_another:
+            raise_device_not_found(configuration)
         await _replace(controller, configuration, content, expected)
     except CommandError as err:
         job = controller.state.renamed.get(configuration)
@@ -115,10 +119,4 @@ async def _replace(
             controller, configuration, content, expected=expected, message=message
         )
         return
-    if (
-        configuration in controller.state.renamed
-        and configuration in controller._get_staged_renames()
-    ):
-        # Another device is being renamed to the name that this one had.
-        raise_device_not_found(configuration)
     await controller.rewrite_yaml(configuration, lambda _current: (content, None), message=message)
