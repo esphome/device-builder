@@ -73,6 +73,30 @@ _SECRET_REFUSING_TOOLS = [
 
 
 # ---------------------------------------------------------------------------
+# Annotations
+# ---------------------------------------------------------------------------
+
+
+def test_read_only_tools() -> None:
+    """A client may run these unconfirmed, so a tool joins only if it changes nothing."""
+    assert {name for name, tool in TOOLS.items() if tool.read_only} == {
+        "get_automation_docs",
+        "get_available_automations",
+        "get_component",
+        "get_config",
+        "get_config_components",
+        "get_job",
+        "get_logs",
+        "list_automations",
+        "list_devices",
+        "list_secret_names",
+        "search_boards",
+        "search_components",
+        "validate_config",
+    }
+
+
+# ---------------------------------------------------------------------------
 # Secrets
 # ---------------------------------------------------------------------------
 

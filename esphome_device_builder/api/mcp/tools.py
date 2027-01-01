@@ -62,6 +62,7 @@ def _tool(
     properties: dict[str, dict[str, Any]] | None = None,
     required: tuple[str, ...] = (),
     *,
+    read_only: bool = False,
     reads_secrets: bool = False,
 ) -> Callable[[ToolHandler[DeviceBuilder]], ToolHandler[DeviceBuilder]]:
     """Register a tool; only a *reads_secrets* tool takes the secrets file as ``configuration``."""
@@ -71,7 +72,7 @@ def _tool(
             await _check_configuration(db, args.get("configuration"), allow_secrets=reads_secrets)
             return await handler(db, args)
 
-        TOOLS.tool(name, description, properties, required)(guarded)
+        TOOLS.tool(name, description, properties, required, read_only=read_only)(guarded)
         return guarded
 
     return register
@@ -206,6 +207,7 @@ _AUTOMATION = closed_object(
     "List configured ESPHome devices with their online state, address and deployed "
     "firmware version. Scalar fields only; per-device lists such as loaded integrations "
     "come from get_config_components.",
+    read_only=True,
 )
 async def _list_devices(db: DeviceBuilder, _args: dict[str, Any]) -> list[dict[str, Any]]:
     response = await _call(db, "devices/list")
@@ -230,6 +232,7 @@ async def _list_devices(db: DeviceBuilder, _args: dict[str, Any]) -> list[dict[s
     },
     ("configuration",),
     reads_secrets=True,
+    read_only=True,
 )
 async def _get_config(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     text = await _call(db, "devices/get_config", **_only(args, "configuration"))
@@ -346,6 +349,7 @@ async def _add_component(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     "says whether earlier lines were dropped; esphome's concealed values show as <removed>).",
     {"configuration": _CONFIGURATION, "tail_lines": _TAIL_LINES},
     ("configuration",),
+    read_only=True,
 )
 async def _validate_config(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     return await _validate(db, args["configuration"], args["tail_lines"])
@@ -395,6 +399,7 @@ async def _install(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     "Get a firmware job's status, progress, exit code and the last output lines.",
     {"job_id": _JOB_ID, "tail_lines": _TAIL_LINES},
     ("job_id",),
+    read_only=True,
 )
 async def _get_job(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     job = await _call(db, "firmware/get_job", job_id=args["job_id"])
@@ -427,6 +432,7 @@ async def _cancel_job(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]
         "limit": _LIMIT,
     },
     ("query",),
+    read_only=True,
 )
 async def _search_components(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     response = await _call(
@@ -457,6 +463,7 @@ async def _search_components(db: DeviceBuilder, args: dict[str, Any]) -> dict[st
         "include_advanced": _INCLUDE_ADVANCED,
     },
     ("component_id",),
+    read_only=True,
 )
 async def _get_component(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     component_id = args["component_id"]
@@ -479,6 +486,7 @@ async def _get_component(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     "the fields of any of them.",
     {"configuration": _CONFIGURATION},
     ("configuration",),
+    read_only=True,
 )
 async def _get_config_components(db: DeviceBuilder, args: dict[str, Any]) -> list[dict[str, Any]]:
     entries = scanned_component_entries(db, args["configuration"])
@@ -494,6 +502,7 @@ async def _get_config_components(db: DeviceBuilder, args: dict[str, Any]) -> lis
         "limit": _LIMIT,
     },
     ("query",),
+    read_only=True,
 )
 async def _search_boards(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     response = await _call(db, "boards/get_boards", query=args["query"], limit=args["limit"])
@@ -503,6 +512,7 @@ async def _search_boards(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, A
 @_tool(
     "list_secret_names",
     "List the secret names defined in secrets.yaml. Reference one in YAML as '!secret <name>'.",
+    read_only=True,
 )
 async def _list_secret_names(db: DeviceBuilder, _args: dict[str, Any]) -> Any:
     return await _call(db, "config/get_secrets")
@@ -560,6 +570,7 @@ async def _create_device(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     "one with upsert_automation; remove one with delete_automation.",
     {"configuration": _CONFIGURATION},
     ("configuration",),
+    read_only=True,
 )
 async def _list_automations(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     rows = await _call(db, "automations/parse", **_only(args, "configuration"))
@@ -576,6 +587,7 @@ async def _list_automations(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     "script and interval lists. An omitted list is empty.",
     {"configuration": _CONFIGURATION},
     ("configuration",),
+    read_only=True,
 )
 async def _get_available_automations(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     return await _call(db, "automations/get_available", **_only(args, "configuration"))
@@ -606,6 +618,7 @@ async def _get_available_automations(db: DeviceBuilder, args: dict[str, Any]) ->
         "include_advanced": _INCLUDE_ADVANCED,
     },
     ("refs",),
+    read_only=True,
 )
 async def _get_automation_docs(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     keys = [f"{ref['type']}/{ref['id']}" for ref in args["refs"]]

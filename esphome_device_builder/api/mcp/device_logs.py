@@ -115,6 +115,7 @@ class LogCollector(CollectingClient):
         "port": _PORT,
     },
     ("configuration",),
+    read_only=True,
 )
 async def _get_logs(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     configuration = args["configuration"]
