@@ -45,6 +45,17 @@ def test_registered_schema_is_valid_json_schema() -> None:
     jsonschema.Draft202012Validator.check_schema(definition["inputSchema"])
 
 
+def test_only_a_read_only_tool_is_listed_with_annotations() -> None:
+    tools: ToolRegistry[None] = ToolRegistry()
+    tools.tool("look", "desc", read_only=True)(AsyncMock())
+    tools.tool("change", "desc")(AsyncMock())
+
+    look, change = tools.definitions()
+
+    assert look["annotations"] == {"readOnlyHint": True}
+    assert "annotations" not in change
+
+
 @pytest.mark.parametrize(
     "prop",
     [

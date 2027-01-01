@@ -76,6 +76,8 @@ class LogCollector(CollectingClient):
             self.stop()
 
 
+# Not read_only: port takes any host, which can receive the web_server login, or a serial
+# port a flash is using.
 @_tool(
     "get_logs",
     "Stream a device's live logs (as the dashboard's Logs view does, over the native API "

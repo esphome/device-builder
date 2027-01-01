@@ -37,12 +37,18 @@ class McpToolError(Exception):
 
 
 class McpTool[ContextT](NamedTuple):
-    """One tool: name, description, argument schema and the coroutine that runs it."""
+    """
+    One tool: name, description, argument schema and the coroutine that runs it.
+
+    *read_only* is listed as MCP's ``readOnlyHint``; a client takes a tool without it
+    as destructive.
+    """
 
     name: str
     description: str
     schema: dict[str, Any]
     handler: ToolHandler[ContextT]
+    read_only: bool = False
 
 
 class ToolRegistry[ContextT](dict[str, McpTool[ContextT]]):
@@ -58,6 +64,8 @@ class ToolRegistry[ContextT](dict[str, McpTool[ContextT]]):
         description: str,
         properties: dict[str, dict[str, Any]] | None = None,
         required: tuple[str, ...] = (),
+        *,
+        read_only: bool = False,
     ) -> Callable[[ToolHandler[ContextT]], ToolHandler[ContextT]]:
         """Register the decorated coroutine as tool *name*."""
         properties = properties or {}
@@ -76,7 +84,7 @@ class ToolRegistry[ContextT](dict[str, McpTool[ContextT]]):
         schema = closed_object(properties, required)
 
         def register(handler: ToolHandler[ContextT]) -> ToolHandler[ContextT]:
-            self[name] = McpTool(name, description, schema, handler)
+            self[name] = McpTool(name, description, schema, handler, read_only)
             return handler
 
         return register
@@ -85,6 +93,7 @@ class ToolRegistry[ContextT](dict[str, McpTool[ContextT]]):
         """Build the ``tools/list`` payload."""
         return [
             {"name": t.name, "description": t.description, "inputSchema": t.schema}
+            | ({"annotations": {"readOnlyHint": True}} if t.read_only else {})
             for t in self.values()
         ]
 
