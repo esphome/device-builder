@@ -26,6 +26,7 @@ from esphome_device_builder.helpers.config_layout import (
     iter_device_files,
     iter_referrer_yamls,
     name_shared_by_another_device,
+    refuse_device_name_clash,
     refuse_nested_device,
     refuse_nested_name_clash,
     refuse_path_in_name,
@@ -248,6 +249,27 @@ def test_name_shared_by_another_device(tmp_path: Path) -> None:
     # A package of the same name is not a device.
     assert not name_shared_by_another_device(tmp_path, "devices/b/desk.yaml")
     assert not name_shared_by_another_device(tmp_path, "devices/b/./desk.yaml")
+
+
+def test_refuse_device_name_clash_ignores_a_concurrent_save_of_the_same_file(
+    tmp_path: Path,
+) -> None:
+    """A file another save creates after the existence check is no twin of itself."""
+
+    def _list_after_other_save(config_dir: Path) -> list[str]:
+        _write(config_dir, "kitchen.yaml")
+        return iter_device_files(config_dir)
+
+    with patch(
+        "esphome_device_builder.helpers.config_layout.iter_device_files", _list_after_other_save
+    ):
+        refuse_device_name_clash(tmp_path, "kitchen.yaml")
+
+        (tmp_path / "kitchen.yaml").unlink()
+        _write(tmp_path, "devices/kitchen.yaml")
+        with pytest.raises(CommandError) as err:
+            refuse_device_name_clash(tmp_path, "kitchen.yaml")
+    assert err.value.code == ErrorCode.INVALID_ARGS
 
 
 def test_refuse_nested_name_clash(tmp_path: Path) -> None:
