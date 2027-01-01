@@ -235,7 +235,8 @@ def refuse_device_name_clash(config_dir: Path, configuration: str) -> None:
         return
     name = posixpath.basename(own)
     for rel in iter_device_files(config_dir):
-        if posixpath.basename(rel) == name:
+        # A concurrent save may have created own since the check above; it is no twin of itself.
+        if rel != own and posixpath.basename(rel) == name:
             msg = f"A device named {name} already exists ({rel}); device file names must be unique"
             raise CommandError(ErrorCode.INVALID_ARGS, msg)
 
