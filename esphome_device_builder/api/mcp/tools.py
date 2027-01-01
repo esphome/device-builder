@@ -349,7 +349,7 @@ async def _add_component(db: DeviceBuilder, args: dict[str, Any]) -> Any:
     "says whether earlier lines were dropped; esphome's concealed values show as <removed>).",
     {"configuration": _CONFIGURATION, "tail_lines": _TAIL_LINES},
     ("configuration",),
-    read_only=True,
+    # Not read_only: esphome fetches the config's external components and runs their Python.
 )
 async def _validate_config(db: DeviceBuilder, args: dict[str, Any]) -> dict[str, Any]:
     return await _validate(db, args["configuration"], args["tail_lines"])

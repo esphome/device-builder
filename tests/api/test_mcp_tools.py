@@ -91,7 +91,6 @@ def test_read_only_tools() -> None:
         "list_secret_names",
         "search_boards",
         "search_components",
-        "validate_config",
     }
 
 
