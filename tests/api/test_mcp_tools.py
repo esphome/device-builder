@@ -86,7 +86,6 @@ def test_read_only_tools() -> None:
         "get_config",
         "get_config_components",
         "get_job",
-        "get_logs",
         "list_automations",
         "list_devices",
         "list_secret_names",
