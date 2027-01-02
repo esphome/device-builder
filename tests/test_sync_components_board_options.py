@@ -15,8 +15,8 @@ import orjson
 
 from script.sync_components import (  # type: ignore[import-not-found]
     _BOARD_COMBOBOX_PLATFORMS,
-    _DEPRECATED_FIELDS,
     _OUTPUT_BODIES_DIR,
+    _SKIP_COMPONENT_FIELDS,
     _apply_board_options,
     _board_options_for_platform,
     _load_board_index,
@@ -33,7 +33,7 @@ def _board_entry(component_id: str) -> dict | None:
 
 def test_deprecated_and_combobox_sets_are_disjoint() -> None:
     """A platform is either variant-driven (deprecated) or board-combobox, never both."""
-    deprecated_board = {cid for cid, key in _DEPRECATED_FIELDS if key == "board"}
+    deprecated_board = {cid for cid, key in _SKIP_COMPONENT_FIELDS if key == "board"}
     assert deprecated_board == {"esp32", "rp2"}
     assert {"esp8266", "nrf52", "bk72xx", "rtl87xx", "ln882x"} == _BOARD_COMBOBOX_PLATFORMS
     assert deprecated_board.isdisjoint(_BOARD_COMBOBOX_PLATFORMS)

@@ -317,8 +317,7 @@ _SECRET_KEY_FRAGMENTS = ("password", "passcode", "secret", "token", "api_key", "
 # stay in the catalog as advanced pickers (#1441).
 _SKIP_KEYS: frozenset[str] = frozenset({"mqtt_id", "zigbee_id", "then"})
 
-# Per-component fields we don't surface in the catalog because they're
-# deprecated and the dashboard handles the underlying concern itself.
+# Per-component fields that the catalog should not expose.
 # Keyed by ``(component_id, field_key)``.
 #
 # - ``esp32.board`` / ``rp2.board``: these platforms carry a
@@ -328,10 +327,13 @@ _SKIP_KEYS: frozenset[str] = frozenset({"mqtt_id", "zigbee_id", "then"})
 #   variant-less platforms (esp8266, nrf52, bk72xx, rtl87xx, ln882x)
 #   have ``board`` as their required sole selector and surface it as a
 #   board combobox — see ``_BOARD_COMBOBOX_PLATFORMS``.
-_DEPRECATED_FIELDS: frozenset[tuple[str, str]] = frozenset(
+_SKIP_COMPONENT_FIELDS: frozenset[tuple[str, str]] = frozenset(
     {
         ("esp32", "board"),
         (RP2_CANONICAL_PLATFORM, "board"),
+        # The schema bundle conflates microphone.MICROPHONE_SCHEMA with
+        # the microphone source schema used by consumers of a microphone.
+        ("microphone.i2s_audio", "microphone"),
     }
 )
 
@@ -3485,7 +3487,7 @@ def _extract_config_entries(
     Resolves ``extends`` references inline so the entry list reflects
     the merged schema the user will see (e.g. ``dht.sensor.humidity``
     inherits the base ``sensor._SENSOR_SCHEMA`` fields). The
-    ``component_id`` is used to filter ``_DEPRECATED_FIELDS`` at the
+    ``component_id`` is used to filter ``_SKIP_COMPONENT_FIELDS`` at the
     top level only — nested fields with the same name are unaffected.
     """
     config_schema = _config_schema(section)
@@ -3654,7 +3656,7 @@ def _convert_config_vars(
             continue
         if _drop_opaque_key(component_id, key, raw):
             continue
-        if (component_id, key) in _DEPRECATED_FIELDS:
+        if (component_id, key) in _SKIP_COMPONENT_FIELDS:
             continue
         # ``on_*`` keys are inline automation triggers wired in the
         # automation editor, not the component form — skip them here.
