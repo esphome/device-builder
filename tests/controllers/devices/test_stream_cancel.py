@@ -133,6 +133,26 @@ async def test_stream_subprocess_normal_completion_emits_success(tmp_path: Any) 
     assert result_events == [{"code": 0, "success": True}]
 
 
+async def test_stream_subprocess_child_writes_utf8(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The child writes UTF-8 whatever encoding its environment defaults to."""
+    monkeypatch.setenv("PYTHONUTF8", "0")
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+    ctrl = _make_controller()
+    client = _make_client()
+    output: list[Any] = []
+
+    async def capture(_mid: str, event: str, data: Any = None) -> None:
+        if event == "output":
+            output.append(data)
+
+    client.send_event = capture  # type: ignore[method-assign]
+
+    cmd = [sys.executable, "-c", r"print('28.0 \xb0C'); print('\u2582\u2584\u2586\u2588')"]
+    await ctrl._stream_subprocess(cmd, client, "stream-utf8")
+
+    assert output == ["28.0 \xb0C", "\u2582\u2584\u2586\u2588"]
+
+
 async def test_stream_subprocess_swallows_non_task_cancellation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
