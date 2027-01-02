@@ -13,7 +13,7 @@ if str(_SCRIPT_DIR) not in sys.path:
 
 import esphome.config_validation as cv  # noqa: E402
 import sync_components  # noqa: E402
-from esphome.components.ntc.sensor import process_calibration  # noqa: E402
+from esphome.components.sensor import ntc_process_calibration  # noqa: E402
 from esphome.components.uart.event import validate_event_types  # noqa: E402
 
 
@@ -34,7 +34,7 @@ def test_validator_branches_dict_and_list_handles_tuple_isinstance() -> None:
 
 
 def test_is_dict_list_union_detects_real_unions() -> None:
-    assert sync_components._is_dict_list_union(process_calibration) is True
+    assert sync_components._is_dict_list_union(ntc_process_calibration) is True
     assert sync_components._is_dict_list_union(validate_event_types) is True
 
 
