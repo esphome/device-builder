@@ -33,8 +33,10 @@ def fallback_ap_ssid(label: str) -> str:
     suffix = " Fallback Hotspot"
     # Trim the name, not the marker (esphome's wizard drops the whole
     # marker here), so the recovery AP stays identifiable for long names.
-    if len(base) + len(suffix) > _AP_SSID_MAX_LEN:
-        base = base[: _AP_SSID_MAX_LEN - len(suffix)]
+    # Decode only complete UTF-8 characters at the byte boundary.
+    base = base.encode("utf-8")[: _AP_SSID_MAX_LEN - len(suffix.encode("utf-8"))].decode(
+        "utf-8", errors="ignore"
+    )
     return f"{base}{suffix}"
 
 
