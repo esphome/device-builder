@@ -2161,12 +2161,12 @@ def test_generate_device_yaml_fallback_ap_password_is_per_device() -> None:
 def test_generate_device_yaml_fallback_ap_ssid_respects_32_char_cap(
     friendly_name: str, expected: str
 ) -> None:
-    """AP ssid keeps the " Fallback Hotspot" marker, trimming the name to stay within 32 chars."""
+    """AP ssid keeps the Fallback Hotspot marker within the 32 UTF-8 byte cap."""
     board = _make_esp32_board(variant="esp32")
     text = generate_device_yaml("dev", friendly_name, board, ssid="Net", psk="pw")
     ap_ssid = yaml.safe_load(text)["wifi"]["ap"]["ssid"]
     assert ap_ssid == expected
-    assert len(ap_ssid) <= 32
+    assert len(ap_ssid.encode("utf-8")) <= 32
     assert ap_ssid.endswith("Fallback Hotspot")
 
 
