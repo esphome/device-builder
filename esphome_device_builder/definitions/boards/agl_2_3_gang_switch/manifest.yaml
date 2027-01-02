@@ -62,12 +62,6 @@ featured_components:
     internal: true
     id: blue_led
     name: blue_led
-- id: sensor_uptime_1
-  component_id: sensor.uptime
-  fields:
-    update_interval: 60s
-    id: sensor_uptime_1
-    name: AGL 2 Gang Uptime
 - id: relay_1
   component_id: switch.gpio
   fields:
@@ -88,5 +82,5 @@ source:
   type: esphome-devices
   remote_id: AGL-2-3-Gang-Switch
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/AGL-2-3-Gang-Switch/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
-  content_hash: 8c41c1b92ac49e2541dd04fe626a7a8322ae001b6d6a1aab5d733f567b66dbee
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
+  content_hash: ba6c5f13c6157924505738b6cca530c26f85c59a894635fef025248b3b5022a1

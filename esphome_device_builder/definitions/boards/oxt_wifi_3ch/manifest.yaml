@@ -95,5 +95,5 @@ source:
   type: esphome-devices
   remote_id: OXT-WiFi-3CH
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/OXT-WiFi-3CH/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
   content_hash: a5e725134d1ba9cc82e108f8339b0c12c1891aea1bfc59be4c24375fd21b0b54

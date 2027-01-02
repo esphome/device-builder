@@ -61,22 +61,6 @@ featured_components:
         inverted: true
       locked: true
     id: awow_eu3s_plug_1_blue_output
-- id: sensor_uptime_1
-  component_id: sensor.uptime
-  fields:
-    filters:
-      value:
-      - lambda: return x / 60.0;
-      locked: true
-    unit_of_measurement: minutes
-    id: sensor_uptime_1
-    name: Awow EU3S Plug 1 Uptime
-- id: sensor_wifi_signal_1
-  component_id: sensor.wifi_signal
-  fields:
-    update_interval: 60s
-    id: sensor_wifi_signal_1
-    name: Awow EU3S Plug 1 Wifi Signal
 - id: sensor_hlw8012_1
   component_id: sensor.hlw8012
   fields:
@@ -115,5 +99,5 @@ source:
   type: esphome-devices
   remote_id: Awow-EU3S-Power-Monitoring-Plug
   upstream_url: https://github.com/esphome/devices.esphome.io/blob/main/src/docs/devices/Awow-EU3S-Power-Monitoring-Plug/index.md
-  upstream_revision: 786cb1abe3584f0d0c24406957e8171eaf52558e
-  content_hash: 955f9311687d779c1e92ef13c42c57e386146ebdec22b5651d78b22800e6caf4
+  upstream_revision: f37338e1a88a967e644054ef2ba94ce9d8d3e58b
+  content_hash: 1ea48f583ed55bfe61e1600bd61910185a04fa6aed90dd8b462c22adc5e3f874
