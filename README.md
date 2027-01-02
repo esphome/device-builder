@@ -404,16 +404,13 @@ clicking Pair on the sending side, and keep it open until you've
 clicked Accept. Step 2 is the prerequisite, not the wrap-up.
 
 1. Start both dashboards on the same subnet, or with a working
-   mDNS reflector between subnets. Outside the Home Assistant
-   add-on, a dashboard advertises itself over mDNS as soon as it
+   mDNS reflector between subnets. A dashboard, the Home Assistant
+   add-on included, advertises itself over mDNS as soon as it
    starts, independently of whether **Build server** is enabled.
    The receiver's peer-link port lands in the same TXT record
    only once **Build server** is enabled and the listener has
-   bound; a dashboard without **Build server** enabled still
-   appears in **Known dashboards** but can't be paired with until
-   the receiving side flips that toggle. (HA add-on instances
-   stay silent on the network; two add-on dashboards on the same
-   LAN need the manual-entry flow below.)
+   bound; until the receiving side flips that toggle it is left
+   out of **Known dashboards**.
 
    ![Enabling Build server on the receiving dashboard](https://raw.githubusercontent.com/esphome/device-builder/main/docs/images/toggle-on-remote-build.gif)
 2. **On the receiving dashboard**, open **Settings → Pairing
@@ -483,12 +480,11 @@ Auto-route installs to remote build**.
 
 ### Manual entry (no mDNS)
 
-If the dashboards are on different subnets, or if either side is
-running as the Home Assistant add-on (which doesn't advertise
-itself on mDNS), use the **Pair with another dashboard** section
-beneath **Known dashboards**. Open the receiving dashboard's
-**Pairing requests** screen first (same prerequisite as the
-discovered-dashboard flow above), then click **Pair with a build
+If the dashboards are on different subnets, or mDNS otherwise
+doesn't reach between them, use the **Pair with another
+dashboard** section beneath **Known dashboards**. Open the
+receiving dashboard's **Pairing requests** screen first (same
+prerequisite as the discovered-dashboard flow above), then click **Pair with a build
 server** on the sending side, type the receiver's hostname and
 port, and submit; the pairing flow runs identically to the
 discovered-dashboard case from there. The peer-link is a
